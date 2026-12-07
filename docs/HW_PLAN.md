@@ -213,7 +213,7 @@ Mechanika převzatá z PiVoyageru (EasyEDA PCB, převedeno do KiCadu v repu PiVo
 | Solární pady | J1 SOLAR+ (−26,0; 0), J2 SOLAR− (+26,0; 0), pad Ø4 mm, vrták 3 mm | stejné pozice, přibude popisek +/− |
 | Superkondenzátory | C1 (−17,8; +10,2), C2 (+17,8; +10,3), Ø10 mm, rozteč 5 mm, stojící | stejné, kladný vývod do středu desky |
 | BME680 | modul na 4pinovém hřebínku dole, **přesahuje okraj desky** | holý čip u spodního okraje, odizolovaný slotem |
-| Rádio | RFM95W vpravo nahoře, ANT pad nezapojený (drát přímo na modul) | LoRa1262 na stejném místě, ANT na pad pro drát u okraje |
+| Rádio | RFM95W vpravo nahoře, ANT pad nezapojený (drát přímo na modul) | LoRa1262 na stejném místě, anténní drát (λ/4 = 82 mm) **přímo na pin 9 modulu**, bez mezipadů (kratší cesta, lepší signál) |
 | MCU | RP2040-Zero vlevo nahoře | XIAO vlevo nahoře, USB-C k hornímu okraji |
 | Pravidla | cesta 0,3 mm, mezera 0,152 mm, via 0,61/0,305 mm, bez rozlité mědi | cesty 0,3 mm (napájení 0,5 mm), mezera 0,15 mm, GND pour na B.Cu |
 
@@ -251,7 +251,7 @@ Poučení z PiVoyageru (DRC v KiCadu):
 | C4, C7, C9, C10 | 100 nF 0603 | C14663 | basic | |
 | C8 | 10 µF 0603 | C19702 | basic | rádio, TX špička |
 | C1, C2 | 10 F / 2,7 V (HCC, jako PiVoyager) | ručně | | |
-| J1, J2, J3 | pady pro solár a anténu | – | | |
+| J1, J2 | pady pro solár | – | | |
 | JP1 | pájecí propojka, spojená | – | | 3V3 → XIAO, přerušit pro měření proudu / USB |
 | JP2 | pájecí propojka, rozpojená | – | | volitelně VCAP → 5V pin XIAO |
 | TP1–TP5 | testovací body VCAP, VMID, 3V3, EN, GND | – | | |
@@ -287,9 +287,32 @@ firmware/            později
 
 ---
 
+## 7b. Stav desky v0.1 (2026-12-07)
+
+`hw/kicad/tools/build.sh` (schéma) a `hw/kicad/tools/build_pcb.sh` (rozmístění, Freerouting, GND pour na obou
+vrstvách, DRC, rendery v `docs/images/`, výstupy pro JLC v `hw/kicad/seeedexplorer/production/`).
+
+- **Ověřeno:** ERC 1 varování (SDO BME680 na GND, záměr). DRC: 0 nepřipojených, 0 rozdílů mezi schématem a deskou,
+  0 chyb mědi. Zbývají jen varování k potisku z knihovních footprintů. Render jsem prohlédl.
+- **Rozmístění:** XIAO vlevo nahoře (USB-C k hornímu okraji), LoRa1262 vpravo nahoře (anténa přímo na pin 9, popisek ANT),
+  napájení (TPS63900, L1, C3–C6, TPS3840, BAT54C) mezi kondenzátory, BME680 dole u okraje, testovací body nad ním.
+  Obrys, otvory, solární pady a kondenzátory jsou z PiVoyageru, kondenzátory posunuté o ~0,8 mm od otvorů.
+- **Cesty:** signály 0,25 mm, napájení (VCAP, 3V3, LX1/LX2, GND, …) 0,4 mm (víc se nevejde do padů TPS63900
+  s roztečí 0,5 mm). Kolem okraje pás 0,6 mm bez cest.
+- **BOM pro JLC:** neosazené (DNP) R5 a JP2 a testovací body/propojky v BOM nejsou. XIAO, superkondenzátory
+  a pady jsou bez LCSC, ty se pájí ručně.
+
+Zkontrolovat před objednávkou:
+- [ ] Orientace pinu 1 LoRa1262 proti footprintu HopeRF (výkres NiceRF jen s rozměry, ne se značkou pinu 1).
+- [ ] Smyčku TPS63900 projít ručně: C3 u VIN, C5/C6 u VOUT, krátké LX1/LX2 (Freerouting to dělá jen „funkčně“).
+- [ ] Potisk: zdvojené popisky u J1/J2 a U1 mimo desku uklidit.
+- [ ] Tloušťka desky 0,8 mm a barva v objednávce. Rotace v JLC náhledu (CPL), hlavně U2, U3, U5, U4.
+- [ ] Teplotní oddělení BME680 (slot kolem senzoru) zatím není.
+
 ## 8. Ověřit / otevřené body
 - [x] Průměr desky, otvory a pozice solárních bodů (z PiVoyager PCB, kap. 6).
 - [ ] Proud a napětí panelu (Isc, Vmp) kvůli diodě D1.
-- [ ] BME680 holý čip (JLC, ~11 USD) vs modul. Je plynový senzor vůbec potřeba (BME280 je levnější a úspornější)?
+- [x] BME680 holý čip (JLC, $10.89; BME280 je teď dražší, $12.71).
+- [x] Rádio: NiceRF LoRa1262-868 (SX1262 + TCXO), RFM95W jako záloha přes JP3.
 - [ ] Spotřeba XIAO nRF52840 napájeného do 3V3 (zpětné napájení LDO modulu) změřit. Totéž pro nRF54L15/MG24, pokud se použijí.
 - [ ] Analogové piny D0–D2 na nRF54L15 / MG24 / RA4M1 ověřit z wiki.

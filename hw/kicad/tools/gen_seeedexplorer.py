@@ -75,7 +75,8 @@ PARTS = {
            'NiceRF LoRa1262-868, SX1262 + 0.5 ppm TCXO (DIO3 = TCXO control, DIO2 = RF switch inside the module). '
            'Same 16x16 mm / 2 mm pitch package and pin numbers as RFM95W; RFM95W fits with JP3 on 2-3',
            {'1': 'GND', '2': 'SPI_MISO', '3': 'SPI_MOSI', '4': 'SPI_SCK', '5': 'LORA_NSS', '6': 'LORA_RST',
-            '8': 'GND', '9': 'LORA_ANT', '10': 'GND', '13': '3V3', '14': 'LORA_P14', '15': 'LORA_DIO1',
+            '8': 'GND', '10': 'GND',  # 9 ANT: antenna wire soldered straight onto the module pad
+            '13': '3V3', '14': 'LORA_P14', '15': 'LORA_DIO1',
             '16': 'LORA_P16'}),
     'JP3': (('Jumper', 'SolderJumper_3_Bridged12'), 'BUSY/DIO0', 'Jumper/SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm', '',
             'D7 to module pin 16 (LoRa1262 BUSY, default 1-2) or pin 14 (RFM95W DIO0, cut 1-2 and bridge 2-3)',
@@ -84,9 +85,6 @@ PARTS = {
     'C9': (('Device', 'C'), '100n', C0603, 'C14663', 'LoRa module decoupling', {'1': '3V3', '2': 'GND'}),
     'R5': (('Device', 'R'), '10k DNP', R0603, 'C25804', 'NRESET pull-up, not fitted: SX127x/SX126x NRESET is driven by the chip during POR; footprint only', {'1': '3V3', '2': 'LORA_RST'}),
     'R6': (('Device', 'R'), '1M', R0603, 'C22935', 'NSS pull-up (radio off the bus during MCU boot)', {'1': '3V3', '2': 'LORA_NSS'}),
-    'J3': (('Connector_Generic', 'Conn_01x02'), 'ANT', 'Connector_PinHeader_2.54mm/PinHeader_1x02_P2.54mm_Vertical', '',
-           'Antenna wire pads: 1 = antenna (lambda/4 = 82 mm), 2 = GND (counterpoise / second dipole half)',
-           {'1': 'LORA_ANT', '2': 'GND'}),
     # ---- sensor (I2C address 0x76: SDO to GND; CSB high = I2C mode)
     'U5': (('Sensor', 'BME680'), 'BME680', 'Package_LGA/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering', 'C125972',
            'Bosch BME680, I2C 0x76 (SDO = GND)',
@@ -113,7 +111,7 @@ SLOTS = {
     'U3': (60, 125), 'D2': (100, 125), 'R2': (125, 135), 'TP4': (125, 115), 'JP2': (260, 75),
     'R3': (160, 120), 'R4': (160, 140), 'C7': (180, 140),
     'U1': (75, 210), 'U4': (180, 210), 'JP3': (150, 245), 'C8': (225, 200), 'C9': (240, 200), 'R5': (225, 225), 'R6': (240, 225),
-    'J3': (215, 175), 'U5': (320, 120), 'C10': (350, 100), 'R7': (300, 165), 'R8': (320, 165), 'TP5': (350, 150),
+    'U5': (320, 120), 'C10': (350, 100), 'R7': (300, 165), 'R8': (320, 165), 'TP5': (350, 150),
 }
 GROUPS = [((15, 15, 140, 95), 'Solar input + supercapacitors (2x 10 F series, max ~5.2 V)'),
           ((145, 15, 285, 95), 'Buck-boost TPS63900: VCAP 1.8-5.5 V -> 3V3'),
@@ -223,7 +221,7 @@ def main():
         X, Y = (round(round(v / 2.54) * 2.54, 2) for v in SLOTS[ref])  # connection grid
         big = name in ('XIAO-nRF52840-SMD', 'LoRa1262', 'TPS63900', 'BME680')
         inst = ['symbol', ['lib_id', Str(LIB + ':' + name)], ['at', X, Y, 0], ['unit', 1],
-                ['exclude_from_sim', 'no'], ['in_bom', 'yes'], ['on_board', 'yes'],
+                ['exclude_from_sim', 'no'], ['in_bom', 'no' if ref.startswith(('TP', 'JP')) else 'yes'], ['on_board', 'yes'],
                 ['dnp', 'yes' if ref in DNP else 'no'], ['uuid', uid()],
                 ['property', Str('Reference'), Str(ref), ['at', X + (0 if big else 3), Y - (27 if big else 2), 0],
                  ['effects', ['font', ['size', 1.27, 1.27]], ['justify', 'left'] if not big else ['justify', 'left']]],
@@ -276,6 +274,16 @@ def main():
     pro.setdefault('board', {}).setdefault('design_settings', {})['rules'] = {
         "min_clearance": 0.15, "min_copper_edge_clearance": 0.3, "min_track_width": 0.15,
         "min_via_diameter": 0.6, "min_through_hole_diameter": 0.3, "min_via_annular_width": 0.13}
+    def nc(name, track, clearance=0.15):
+        return {"name": name, "clearance": clearance, "track_width": track, "via_diameter": 0.6, "via_drill": 0.3,
+                "wire_width": 6, "bus_width": 12, "line_style": 0, "diff_pair_gap": 0.25, "diff_pair_via_gap": 0.25,
+                "diff_pair_width": 0.2, "microvia_diameter": 0.3, "microvia_drill": 0.1,
+                "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)",
+                "priority": 2147483647 if name == "Default" else 0}
+    power = ['VCAP', 'VMID', 'SOLAR_IN', '3V3', 'XIAO_3V3', 'XIAO_5V', 'LX1', 'LX2', 'GND']
+    pro['net_settings'] = {"classes": [nc("Default", 0.25), nc("Power", 0.4)], "meta": {"version": 4},
+                           "net_colors": None, "netclass_assignments": None,
+                           "netclass_patterns": [{"netclass": "Power", "pattern": "/" + n} for n in power]}
     pro['sheets'] = [[sheet, "Root"]]
     pro.setdefault('schematic', {})
     pro.setdefault('text_variables', {})

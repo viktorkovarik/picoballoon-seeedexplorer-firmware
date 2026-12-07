@@ -1,0 +1,165 @@
+"""Create seeedexplorer.kicad_pcb from the KiCad netlist (run with KiCad's bundled Python).
+
+    <kicad-python> gen_seeedexplorer_pcb.py <project-dir> <kicad-netlist>
+
+Mechanics from PiVoyager (docs/HW_PLAN.md section 6): Ø60 mm circle, 3x 2.0 mm NPTH on R = 28 mm, solar pads at
+x = +-26 mm, supercaps in the lower half. Coordinates below are mm relative to the board centre (+x right, +y down).
+Adds a 0.6 mm no-track/no-via ring along the edge (Freerouting ignores edge clearance). No routing here.
+"""
+import math
+import os
+import sys
+
+import pcbnew
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sexp import find, first, parse  # noqa: E402
+
+proj, netfile = sys.argv[1:3]
+LIB = 'seeedexplorer'
+C0 = 100.0
+R_BOARD = 30.0
+
+# ref: (x, y, rotation deg)
+PLACE = {
+    # top half: MCU left (USB-C to the top edge), radio right
+    'U1': (-9.0, -12.0, 0), 'U4': (11.5, -11.0, 0),
+    'C8': (23.3, -11.4, 90), 'C9': (23.3, -8.0, 90), 'JP3': (23.3, -15.4, 90),
+    'R6': (5.0, -1.6, 0), 'R5': (8.4, -1.6, 0), 'JP2': (4.0, -23.4, 0),
+    # VCAP divider next to XIAO D1 (left edge)
+    'R3': (-21.6, -17.6, 90), 'R4': (-21.6, -13.6, 90), 'C7': (-21.6, -9.8, 90),
+    # solar input
+    'J1': (-26.0, 0.0, 0), 'J2': (26.0, 0.0, 0), 'D1': (-21.0, -4.2, 90),
+    # supercaps (PiVoyager +-17.78 / 10.16, moved 0.8 mm inwards / up for clearance to the holes)
+    'C1': (-17.2, 9.4, 0), 'C2': (17.2, 9.4, 0),
+    # power block between the caps
+    'U2': (-5.5, 4.2, 0), 'L1': (-2.2, 4.2, 270), 'C3': (-6.2, 1.2, 0), 'C4': (-9.4, 1.2, 0),
+    'C5': (-5.4, 7.2, 0), 'C6': (-1.8, 7.6, 0), 'R1': (-9.0, 4.4, 90), 'JP1': (1.4, 1.0, 0),
+    'U3': (-9.6, 8.6, 90), 'D2': (5.6, 4.8, 0), 'R2': (8.6, 4.4, 90),
+    # test points
+    'TP1': (-9.5, 12.8, 0), 'TP2': (-6.5, 13.0, 0), 'TP3': (-3.5, 13.0, 0), 'TP4': (-0.5, 13.0, 0), 'TP5': (2.5, 13.0, 0),
+    # sensor at the bottom, away from the regulator
+    'U5': (0.0, 22.5, 0), 'C10': (3.6, 18.6, 90), 'R7': (-3.6, 18.6, 90), 'R8': (-1.4, 18.6, 90),
+}
+HOLES = [(0.0, -28.0), (-24.25, 14.0), (24.25, 14.0)]
+
+
+def mm(v):
+    return pcbnew.FromMM(v)
+
+
+def pt(x, y):
+    return pcbnew.VECTOR2I(mm(x + C0), mm(y + C0))
+
+
+root = parse(open(netfile).read())
+comps = {}
+for c in find(first(root, 'components'), 'comp'):
+    ref = str(first(c, 'ref')[1])
+    props = {str(p[1][1]): str(p[2][1]) for p in find(c, 'property') if len(p) > 2}
+    comps[ref] = {'fp': str(first(c, 'footprint')[1]), 'value': str(first(c, 'value')[1]),
+                  'uuid': str(first(c, 'tstamps')[1]), 'sheet': str(first(first(c, 'sheetpath'), 'tstamps')[1]),
+                  'props': props, 'descr': str((first(c, 'description') or [None, ''])[1])}
+pin_net = {}
+for n in find(first(root, 'nets'), 'net'):
+    name = str(first(n, 'name')[1])
+    for node in find(n, 'node'):
+        pin_net[(str(first(node, 'ref')[1]), str(first(node, 'pin')[1]))] = name
+
+board = pcbnew.BOARD()
+board.SetCopperLayerCount(2)
+nets = {}
+for name in sorted(set(pin_net.values())):
+    ni = pcbnew.NETINFO_ITEM(board, name)
+    board.Add(ni)
+    nets[name] = ni
+
+circ = pcbnew.PCB_SHAPE(board)
+circ.SetShape(pcbnew.SHAPE_T_CIRCLE)
+circ.SetCenter(pt(0, 0))
+circ.SetEnd(pt(R_BOARD, 0))
+circ.SetLayer(pcbnew.Edge_Cuts)
+circ.SetWidth(mm(0.1))
+board.Add(circ)
+
+libpath = os.path.join(proj, LIB + '.pretty')
+missing = sorted(set(comps) - set(PLACE))
+assert not missing, missing
+for ref, c in sorted(comps.items()):
+    lib, name = c['fp'].split(':', 1)
+    fp = pcbnew.FootprintLoad(libpath, name)
+    assert fp is not None, name
+    fp.SetFPID(pcbnew.LIB_ID(lib, name))
+    fp.SetReference(ref)
+    fp.SetValue(c['value'])
+    fp.SetPath(pcbnew.KIID_PATH('/%s/%s' % (c['sheet'].strip('/'), c['uuid'])))
+    fp.SetField('LCSC', c['props'].get('LCSC', ''))
+    fp.GetField(pcbnew.FIELD_T_DESCRIPTION).SetText(c['descr'])
+    for f in fp.GetFields():
+        if f.GetName() == 'LCSC':
+            f.SetVisible(False)
+            f.SetLayer(pcbnew.F_Fab)
+    if ref in ('JP2', 'R5'):  # DNP in the schematic
+        fp.SetDNP(True)
+    fp.SetExcludedFromBOM(ref.startswith(('TP', 'JP')))
+    x, y, rot = PLACE[ref]
+    fp.SetPosition(pt(x, y))
+    fp.SetOrientationDegrees(rot)
+    fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
+    fp.Reference().SetTextThickness(mm(0.12))
+    for pad in fp.Pads():
+        net = pin_net.get((ref, pad.GetNumber()))
+        if net:
+            pad.SetNet(nets[net])
+    board.Add(fp)
+
+for i, (x, y) in enumerate(HOLES, start=1):
+    fp = pcbnew.FootprintLoad(libpath, 'MountingHole_2.0mm_NPTH')
+    fp.SetFPID(pcbnew.LIB_ID(LIB, 'MountingHole_2.0mm_NPTH'))
+    fp.SetReference(f'H{i}')
+    fp.SetPosition(pt(x, y))
+    board.Add(fp)
+
+# 0.6 mm no-track/no-via ring along the circular edge
+z = pcbnew.ZONE(board)
+z.SetIsRuleArea(True)
+z.SetDoNotAllowTracks(True)
+z.SetDoNotAllowVias(True)
+z.SetDoNotAllowPads(False)
+z.SetDoNotAllowFootprints(False)
+z.SetDoNotAllowZoneFills(False)
+ls = pcbnew.LSET()
+ls.AddLayer(pcbnew.F_Cu)
+ls.AddLayer(pcbnew.B_Cu)
+z.SetLayerSet(ls)
+ol = z.Outline()
+ol.NewOutline()
+for k in range(96):
+    a = 2 * math.pi * k / 96
+    ol.Append(pt((R_BOARD + 1) * math.cos(a), (R_BOARD + 1) * math.sin(a)))
+ol.NewHole()
+for k in range(96):
+    a = -2 * math.pi * k / 96
+    ol.Append(pt((R_BOARD - 0.6) * math.cos(a), (R_BOARD - 0.6) * math.sin(a)))
+board.Add(z)
+
+title = pcbnew.PCB_TEXT(board)
+title.SetText('SeeedExplorer v0.1')
+title.SetLayer(pcbnew.B_SilkS)
+title.SetMirrored(True)
+title.SetTextSize(pcbnew.VECTOR2I(mm(1.5), mm(1.5)))
+title.SetTextThickness(mm(0.25))
+title.SetPosition(pt(0, -3.0))
+board.Add(title)
+for txt, (x, y) in [('+', (-26.0, -3.4)), ('SOLAR', (-26.0, 3.4)), ('-', (26.0, -3.4)), ('SOLAR', (26.0, 3.4)), ('ANT', (21.0, -2.2))]:
+    t = pcbnew.PCB_TEXT(board)
+    t.SetText(txt)
+    t.SetLayer(pcbnew.F_SilkS)
+    t.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+    t.SetTextThickness(mm(0.15))
+    t.SetPosition(pt(x, y))
+    board.Add(t)
+
+out = os.path.join(proj, LIB + '.kicad_pcb')
+board.Save(out)
+print('saved', out, 'footprints', len(comps), 'holes', len(HOLES))

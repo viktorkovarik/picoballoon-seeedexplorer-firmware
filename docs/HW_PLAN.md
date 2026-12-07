@@ -13,7 +13,7 @@ Stav: plán. Nic není nakreslené ani spočítané v KiCadu; čísla jsou odhad
 | Blok | PiVoyager | SeeedExplorer |
 |---|---|---|
 | MCU | Waveshare RP2040-Zero | Seeed XIAO (14 castellated pinů, SMD na plocho, ručně pájené) |
-| Rádio | RFM95W modul | RFM95W, nebo pin-kompatibilní DL-RFM95-868M (LCSC C2844472, JLC ho umí osadit) |
+| Rádio | RFM95W modul (SX1276) | **NiceRF LoRa1262-868** (SX1262 + TCXO 0,5 ppm, LCSC C5356644, JLC ho umí osadit). Stejné pouzdro i čísla pinů jako RFM95W, ten jde osadit jako záloha (JP3) |
 | Senzor | Waveshare BME680 modul (má vlastní LDO a pull-upy, které pořád berou proud) | holý BME680 LGA-8 (C125972, osadí JLC), volitelně pady pro modul |
 | Akumulace | 2× 10 F / 2,7 V v sérii | beze změny: 2× 10 F / 2,7 V v sérii, bez balancování (viz 3.4) |
 | Solár | dioda D1 → VBAT | dioda s nízkým svodem → VCAP (viz 3.1) |
@@ -58,7 +58,7 @@ nebo použít DVS (SEL na pevnou úroveň, nebo propojkou na GPIO). To je až ex
 ## 3. Napájecí řetězec (blokově)
 
 ```
- SOLAR+ ──D1 (Schottky, nízký svod)──┬── VCAP ───────────────┬──► TPS63900 VIN ──► 3V3 ──► XIAO 3V3, RFM95, BME680
+ SOLAR+ ──D1 (Schottky, nízký svod)──┬── VCAP ───────────────┬──► TPS63900 VIN ──► 3V3 ──► XIAO 3V3, LoRa1262, BME680
                                      │                       │        ▲ EN
                                    C1 10F                    │        │
                                      │                       │    ┌───┴────────── BAT54C (OR)
@@ -109,7 +109,7 @@ takže vyjde dráž a složitěji. Zatím ne.
 - Mráz: v −50 °C roste ESR kondenzátorů. Na 3V3 dáme 2× 22 µF + 100 nF k rádiu, na VCAP 22 µF (kryje TX špičku 45–120 mA).
 
 ### 3.5 Odhad energetiky (ověřit měřením)
-- Spánek: XIAO nRF52840 napájené do 3V3 jednotky µA, RFM95 sleep ~0,2 µA, BME680 sleep ~0,15 µA, TPS63900 75 nA,
+- Spánek: XIAO nRF52840 napájené do 3V3 jednotky µA, LoRa1262 sleep 1,9–2,3 µA (datasheet NiceRF, holý SX1262 0,16 µA, RFM95 ~0,2 µA), BME680 sleep ~0,15 µA, TPS63900 75 nA,
   TPS3840 0,3 µA, děliče ~0,3 µA. **Cíl ≤ 5 µA na 3V3, tj. ~20 µW z kondenzátorů.**
 - Jeden cyklus (probuzení, BME680 bez plynu, TX SF7 14 dBm ~50–60 ms) odhadem 20–40 mJ.
 - Při 58 J využitelné energie by sonda teoreticky přežila celou noc a vysílala každých 5 min (~144 × 30 mJ ≈ 4,3 J za 12 h).
@@ -124,29 +124,56 @@ nezapojujeme, mají jen masku. Pravidla, která z toho plynou:
 - Analog je na všech variantách jen na **D0–D2** (RP2040/RP2350 mají ADC jen na D0–D3, ESP32-C3 má na D3 ADC2, které je nespolehlivé).
 - I2C je všude na D4/D5 a SPI všude na D8/D9/D10 (hardwarové periferie a výchozí piny v Arduino jádrech).
 - D6 (UART TX) **na ESP32 vypisuje boot log**, nesmí tedy vést na výstup rádia. D7 (RX) je na MCU vstup.
-- ESP32-C3: D0 = GPIO2, D8 = GPIO8 a D9 = GPIO9 jsou strapping piny. Na D9 (MISO) je RFM95 v hi-Z, jen když je NSS v log. 1,
+- ESP32-C3: D0 = GPIO2, D8 = GPIO8 a D9 = GPIO9 jsou strapping piny. Na D9 (MISO) je rádio v hi-Z, jen když je NSS v log. 1,
   proto **pull-up na NSS** (1M).
 
 | Pin | Signál | Proč tady |
 |---|---|---|
 | D0 | `PWR_HOLD` (výstup, přes BAT54C na EN) | digitální, strapping GPIO2 na C3 nevadí (dioda je v závěrném směru) |
 | D1 | `VCAP_SENSE` (ADC) | ADC na všech variantách (C3: ADC1_CH3) |
-| D2 | `RFM_DIO1` | volný ADC pin, kdyby bylo potřeba měřit ještě něco (např. napětí panelu) |
-| D3 | `RFM_NSS` (+1M pull-up) | |
+| D2 | `LORA_DIO1` (IRQ) | volný ADC pin, kdyby bylo potřeba měřit ještě něco (např. napětí panelu) |
+| D3 | `LORA_NSS` (+1M pull-up) | |
 | D4 | `I2C_SDA` (BME680) | |
 | D5 | `I2C_SCL` (BME680) | |
-| D6 | `RFM_RST` (vstup rádia) | boot log z TX rádio jen resetuje, nic nekoliduje |
-| D7 | `RFM_DIO0` (výstup rádia) | RX pin je na MCU vstup |
+| D6 | `LORA_RST` (vstup rádia) | boot log z TX rádio jen resetuje, nic nekoliduje |
+| D7 | `LORA_BUSY` (výstup rádia; přes JP3 pin 16 = BUSY u SX1262, nebo pin 14 = DIO0 u RFM95) | RX pin je na MCU vstup |
 | D8 | `SPI_SCK` | |
 | D9 | `SPI_MISO` | |
 | D10 | `SPI_MOSI` | |
 | 3V3 | výstup TPS63900 | |
 | 5V | nezapojeno / `JP_5V` (DNP) | |
 
-Všech 11 pinů D0–D10 je obsazených, bez sdílení. Kdyby bylo potřeba uvolnit pin, jako první půjde pryč `RFM_RST`
-(RFM95 má power-on reset a RadioLib běží i bez RST pinu).
+Všech 11 pinů D0–D10 je obsazených, bez sdílení. Kdyby bylo potřeba uvolnit pin, jako první půjde pryč `LORA_RST`
+(rádio má power-on reset a RadioLib běží i bez RST pinu).
 
-I2C pull-upy (2× 10k, při 3,3 V a 400 kHz klidně 22k) jsou na naší desce, proud tečou jen během komunikace.
+**Externí pull-upy** (vnitřní pull-upy MCU nestačí: jejich hodnota i výchozí stav se mezi variantami XIAO liší
+a během resetu, bootu a spánku nejsou zaručené):
+- **I2C SDA/SCL: 2× 10k** na 3V3. Holý BME680 je na rozdíl od modulu nemá a vnitřní pull-upy (13–80k)
+  jsou na I2C moc slabé. Proud teče jen během komunikace.
+- **LORA_RST: bez pull-upu** (pozice R5 10k jen jako neosazený footprint). Datasheet SX1276, kap. 7.2: NRESET má být
+  během power-on resetu **plovoucí**. Ruční reset znamená stáhnout pin na ≥ 100 µs do 0, pustit (high-Z)
+  a počkat 5 ms. Pull-down MCU po resetu (RP2040/RP2350) jen prodlouží reset rádia, dokud FW pin neuvolní,
+  a to nevadí. **Pravidlo pro FW:** RST pin nikdy nenechávat s pull-downem ani v 0, mimo reset ho držet jako
+  vstup bez pullu (open-drain styl). Poznámka „10k pull-up na RST“ z PiVoyageru je tím vyřešená ve FW, ne v HW.
+- **LORA_NSS: 1M** na 3V3. Rádio je odpojené ze SPI, dokud MCU nenastaví pin. Na ESP32-C3 je MISO (D9)
+  strapping pin.
+- K rádiu **10 µF + 100 nF** co nejblíž pinu 3,3V: TX špička 45–120 mA a vyšší ESR kondenzátorů v mrazu.
+
+### Rádio: NiceRF LoRa1262-868 (SX1262) místo RFM95W
+- **Proč:** TCXO 0,5 ppm (krystal RFM95 v −50 °C ujede o desítky ppm, a to je u dlouhých SF12 paketů znát), RX
+  < 6,5 mA místo 10,8 mA, +22 dBm, SF5–SF12. LLCC68 moduly jsou levnější, ale neumí SF11/SF12 na 125 kHz,
+  takže nepřichází v úvahu. Vollgo SX1262S8S+T potřebuje na pinu RXE ovládání anténního přepínače z dalšího
+  GPIO, a to nemáme.
+- **Cena:** $7.93 (1 ks), levnější než klon RFM95 (DL-RFM95 $10.35).
+- **Kompatibilita:** stejné pouzdro 16×16 mm, rozteč 2 mm a stejná čísla pinů jako RFM95W (1 GND, 2 MISO, 3 MOSI,
+  4 SCK, 5 NSS, 6 NRESET, 9 ANT, 13 VCC, 15 DIO1). Rozdíl je jen pin 16 (BUSY u SX1262, DIO2 u RFM95)
+  a pin 14 (NC, DIO0 u RFM95). Propojkou JP3 jde osadit i RFM95W jako záloha.
+- **Spánek:** NiceRF uvádí 1,9 µA (cold sleep) až 2,3 µA (warm sleep), víc než RFM95 (~0,2 µA).
+  Do rozpočtu ~5 µA se to vejde. Změřit na kusu.
+- **Firmware:** SX126x má jiný ovladač než SX1276 (PicoLoRa z PiVoyageru je psaná na registry SX1276), použijeme
+  RadioLib `SX1262`. Nastavit: DIO3 jako ovládání TCXO (`tcxoVoltage`, napětí ověřit, datasheet uvádí výchozí
+  2,8 V / volitelně 1,8 V), DIO2 jako přepínač RF (`setDio2AsRfSwitch`), čekání na BUSY před každým SPI příkazem,
+  IRQ na DIO1.
 
 ---
 
@@ -186,7 +213,7 @@ Mechanika převzatá z PiVoyageru (EasyEDA PCB, převedeno do KiCadu v repu PiVo
 | Solární pady | J1 SOLAR+ (−26,0; 0), J2 SOLAR− (+26,0; 0), pad Ø4 mm, vrták 3 mm | stejné pozice, přibude popisek +/− |
 | Superkondenzátory | C1 (−17,8; +10,2), C2 (+17,8; +10,3), Ø10 mm, rozteč 5 mm, stojící | stejné, kladný vývod do středu desky |
 | BME680 | modul na 4pinovém hřebínku dole, **přesahuje okraj desky** | holý čip u spodního okraje, odizolovaný slotem |
-| Rádio | RFM95W vpravo nahoře, ANT pad nezapojený (drát přímo na modul) | stejné místo, ANT na pad pro drát u okraje |
+| Rádio | RFM95W vpravo nahoře, ANT pad nezapojený (drát přímo na modul) | LoRa1262 na stejném místě, ANT na pad pro drát u okraje |
 | MCU | RP2040-Zero vlevo nahoře | XIAO vlevo nahoře, USB-C k hornímu okraji |
 | Pravidla | cesta 0,3 mm, mezera 0,152 mm, via 0,61/0,305 mm, bez rozlité mědi | cesty 0,3 mm (napájení 0,5 mm), mezera 0,15 mm, GND pour na B.Cu |
 
@@ -200,25 +227,37 @@ Poučení z PiVoyageru (DRC v KiCadu):
 - Napájecí část (TPS63900 + L 2,2 µH + C, TPS3840, BAT54C, děliče) do ~8×8 mm na F.Cu.
 - 2 vrstvy, **tloušťka 0,8 mm** (hmotnost; u JLC bez příplatku nebo skoro bez), GND pour na B.Cu,
   pod anténou rádia a pod čipovou anténou XIAO žádná měď.
-- JLC Economic PCBA: všechny SMD na F.Cu. Ručně: XIAO, RFM95W (pokud ne DL-RFM95), superkondenzátory, solární dráty.
+- JLC Economic PCBA: všechny SMD na F.Cu. Ručně: XIAO, superkondenzátory, solární dráty. LoRa1262 osadí JLC, nebo ho připájíš ty (castellated pady).
 - Testovací body: VCAP, 3V3, EN, GND. Plus pájecí propojka mezi 3V3 a XIAO kvůli měření proudu (µA metr).
 
-### Předběžný BOM (osazení JLC)
+### BOM v0.1 (podle schématu `hw/kicad/seeedexplorer`, ref. značky odpovídají schématu)
 | Ref | Díl | LCSC | Typ | Pozn. |
 |---|---|---|---|---|
-| U1 | XIAO (nRF52840) | ručně | | |
-| U2 | TPS63900DSKR | C1518762 | ext | buck-boost 75 nA |
-| L1 | 2,2 µH, Isat ≥ 1,5 A, nízké DCR | vybrat | ext | podle datasheetu TPS63900 |
-| U3 | TPS3840PL30 (nebo 29) | C2860959 / C1852117 | ext | supervisor 300 nA |
-| D2 | BAT54C | C37704 | pref | OR na EN |
-| D1 | BAT54 / SS14 | vybrat | pref/basic | solár |
-| U4 | BME680 | C125972 | ext | ~11 USD, alternativa BME280 C92489 (bez plynu) |
-| U5 | RFM95W / DL-RFM95-868M | C2844472 | ext | |
-| R | 10M, 1M, 10k, CFG odpory (E96) | basic 0402/0603 | basic | |
-| C | 22 µF, 100 nF, 10 µF | basic | basic | |
+| U1 | Seeed XIAO nRF52840 (jiná varianta se stejným footprintem) | ručně | | spodní pady 15–22 nepoužité, zakryté maskou |
+| U2 | TPS63900DSKR | C1518762 | ext | SEL = VCAP (VO(2)), CFG1 36,5k + CFG2 0R = 3,3 V bez omezení vstupního proudu, CFG3 = GND |
+| L1 | MAMK2520T2R2M 2,2 µH (1008) | C92925 | ext | Isat ~1,9 A, 117 mΩ. Datasheet chce ≥ 2 A jen pro režim „unlimited“ při přetížení, naše špička je ~0,3 A |
+| R1 | 36,5k 1 % 0603 | C23029 | ext | CFG1 |
+| U3 | TPS3840PL30DBVRQ1 | C2860959 | ext | VCAP_OK ≥ 3,0 V (+100 mV hystereze), MR a CT nezapojené |
+| D2 | BAT54C | C37704 | pref | EN = VCAP_OK OR PWR_HOLD |
+| R2, R3, R4 | 10M 0603 | C7250 | basic | pull-down EN, dělič VCAP |
+| D1 | BAT54W (SOD-123) | C7502705 | pref | solár; při proudu panelu > 150 mA osadit B5819W C8598 (stejný footprint) |
+| U4 | NiceRF LoRa1262-868 (TCXO) | C5356644 | ext | $7.93 (1 ks), footprint HOPERF_RFM9XW_SMD (16×16, rozteč 2 mm, stejné číslování). Při osazení ověřit orientaci pinu 1 |
+| JP3 | 3pólová pájecí propojka, spojená 1-2 | – | | D7 → pin 16 (BUSY). Pro RFM95W rozpojit 1-2 a spojit 2-3 (pin 14 = DIO0) |
+| U5 | BME680 | C125972 | ext | I2C **0x76** (SDO = GND), CSB = 3V3 |
+| R7, R8 | 10k 0603 | C25804 | basic | pull-up SDA, SCL |
+| R5 | 10k 0603 | (C25804) | DNP | pull-up RST, neosazovat (viz kap. 4) |
+| R6 | 1M 0603 | C22935 | basic | pull-up NSS |
+| C3, C5, C6 | 22 µF 0805 25 V | C45783 | basic | vstup a výstup TPS63900 |
+| C4, C7, C9, C10 | 100 nF 0603 | C14663 | basic | |
+| C8 | 10 µF 0603 | C19702 | basic | rádio, TX špička |
 | C1, C2 | 10 F / 2,7 V (HCC, jako PiVoyager) | ručně | | |
+| J1, J2, J3 | pady pro solár a anténu | – | | |
+| JP1 | pájecí propojka, spojená | – | | 3V3 → XIAO, přerušit pro měření proudu / USB |
+| JP2 | pájecí propojka, rozpojená | – | | volitelně VCAP → 5V pin XIAO |
+| TP1–TP5 | testovací body VCAP, VMID, 3V3, EN, GND | – | | |
 
-Extended dílů vychází ~5–6, tedy ~5× poplatek za extended. Pokud bude potřeba, sloučíme hodnoty.
+Extended typů je 6 (TPS63900, L1, 36,5k, TPS3840, LoRa1262, BME680), pref a basic díly jsou bez poplatku.
+Když LoRa1262 osadíš ručně místo přes JLC, ušetříš jeden poplatek.
 
 ---
 
@@ -227,7 +266,7 @@ Extended dílů vychází ~5–6, tedy ~5× poplatek za extended. Pokud bude pot
 1. **Podklady**: hotovo, PiVoyager je převedený do KiCadu (repo PiVoyageru, `docs/kicad/`). Mechanika viz kap. 6.
    SeeedExplorer začne jako kopie tohoto projektu (obrys, otvory, solární pady, pozice kondenzátorů),
    zapojení se kreslí nově.
-2. **Datasheety**: TPS63900 (rozložení padů, cívka, CFG tabulky), TPS3840, BME680 (doporučené pady LGA), RFM95.
+2. **Datasheety**: TPS63900 (rozložení padů, cívka, CFG tabulky), TPS3840, BME680 (doporučené pady LGA), LoRa1262 (NiceRF V2.1).
    Ověřit pinout a analog piny všech XIAO z wiki (tabulka v kap. 4).
 3. **Generátor schématu** `hw/kicad/tools/gen_seeedexplorer_sch.py`: symboly XIAO z Seeed OPL knihovny, nety jako dict,
    LCSC pole. Dále ERC = 0 a netlist.

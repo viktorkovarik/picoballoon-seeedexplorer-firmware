@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "seeedexplorer")(type "KiCad")(uri "${KIPRJMOD}/seeedexplorer.kicad_sym")(options "")(descr "SeeedExplorer project symbols"))
+)

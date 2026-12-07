@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "filename": "seeedexplorer.kicad_pro",
+    "version": 3
+  },
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_clearance": 0.15,
+        "min_copper_edge_clearance": 0.3,
+        "min_track_width": 0.15,
+        "min_via_diameter": 0.6,
+        "min_through_hole_diameter": 0.3,
+        "min_via_annular_width": 0.13
+      }
+    }
+  },
+  "sheets": [
+    [
+      "edddd99f-3b59-4356-8d2b-be35d75206d7",
+      "Root"
+    ]
+  ],
+  "schematic": {},
+  "text_variables": {}
+}

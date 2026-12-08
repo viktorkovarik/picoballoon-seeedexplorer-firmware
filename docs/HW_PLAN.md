@@ -234,7 +234,7 @@ Poučení z PiVoyageru (DRC v KiCadu):
 | Ref | Díl | LCSC | Typ | Pozn. |
 |---|---|---|---|---|
 | U1 | Seeed XIAO nRF52840 (jiná varianta se stejným footprintem) | ručně | | spodní pady 15–22 nepoužité, zakryté maskou |
-| U2 | TPS63900DSKR | C1518762 | ext | SEL = VCAP (VO(2)), CFG1 36,5k + CFG2 0R = 3,3 V bez omezení vstupního proudu, CFG3 = GND |
+| U2 | TPS63900DSKR | C1518762 | ext | SEL = EN (VO(2), log. 1 kdykoli běží), CFG1 36,5k + CFG2 0R = 3,3 V bez omezení vstupního proudu, CFG3 = GND |
 | L1 | MAMK2520T2R2M 2,2 µH (1008) | C92925 | ext | Isat ~1,9 A, 117 mΩ. Datasheet chce ≥ 2 A jen pro režim „unlimited“ při přetížení, naše špička je ~0,3 A |
 | R1 | 36,5k 1 % 0603 | C23029 | ext | CFG1 |
 | U3 | TPS3840PL30DBVRQ1 | C2860959 | ext | VCAP_OK ≥ 3,0 V (+100 mV hystereze), MR a CT nezapojené |
@@ -303,15 +303,22 @@ vrstvách, DRC, rendery v `docs/images/`, výstupy pro JLC v `hw/kicad/seeedexpl
   a pady jsou bez LCSC, ty se pájí ručně.
 
 Zkontrolovat před objednávkou:
-- [ ] Orientace pinu 1 LoRa1262 proti footprintu HopeRF (výkres NiceRF jen s rozměry, ne se značkou pinu 1).
-- [ ] Smyčku TPS63900 projít ručně: C3 u VIN, C5/C6 u VOUT, krátké LX1/LX2 (Freerouting to dělá jen „funkčně“).
-- [ ] Potisk: zdvojené popisky u J1/J2 a U1 mimo desku uklidit.
-- [ ] Tloušťka desky 0,8 mm a barva v objednávce. Rotace v JLC náhledu (CPL), hlavně U2, U3, U5, U4.
+- [x] Orientace pinů LoRa1262: ověřeno z fotky spodní strany (LCSC C5356644). Popisky jdou dokola stejně jako
+  u RFM95: 1 GND, 2 MISO … 8 GND po jedné straně, 9 ANT … 16 BUSY zpět po druhé (ANT naproti GND 8, BUSY naproti
+  GND 1). Sedí s footprintem HOPERF_RFM9XW_SMD (pohled shora: 1 vlevo nahoře, 9 ANT vpravo dole, 13 VCC vpravo).
+- [x] Smyčka TPS63900: LX1/LX2, C3 → VIN, C4 → C3, VOUT → C5 a jejich zem jsou ručně předroutované a zamčené
+  v `gen_seeedexplorer_pcb.py`, 2 zemní prokovy ve středním padu. SEL je spojený s EN.
+- [x] Potisk: popisky J1/J2 skryté (mají SOLAR +/−), U1/U4 uvnitř obrysu modulů.
+- [x] Tloušťka **0,8 mm** (laminát ~4,2 g, 1,6 mm ~8,4 g, 0,6 mm ~3,1 g, ale ohýbá se pod kondenzátory).
+  **0,8 mm je minimum pro levné osazení:** JLC Economic PCBA bere jen 0,8–1,6 mm. Tenčí deska znamená
+  Standard PCBA (vyšší setup, povinné okraje, deska min. 70×70 mm, takže panel) a příplatek za 0,4/0,6 mm u výroby DPS.
+  Ohýbání nevadí: deska se připájí naplocho na panel (DPS na DPS).
+- [ ] Rotace v JLC náhledu (CPL), hlavně U2, U3, U4, U5.
 - [ ] Teplotní oddělení BME680 (slot kolem senzoru) zatím není.
 
 ## 8. Ověřit / otevřené body
 - [x] Průměr desky, otvory a pozice solárních bodů (z PiVoyager PCB, kap. 6).
-- [ ] Proud a napětí panelu (Isc, Vmp) kvůli diodě D1.
+- [x] Panel má malý proud, D1 zůstává BAT54W (do 200 mA). B5819W (stejný footprint) jen při > 150 mA.
 - [x] BME680 holý čip (JLC, $10.89; BME280 je teď dražší, $12.71).
 - [x] Rádio: NiceRF LoRa1262-868 (SX1262 + TCXO), RFM95W jako záloha přes JP3.
 - [ ] Spotřeba XIAO nRF52840 napájeného do 3V3 (zpětné napájení LDO modulu) změřit. Totéž pro nRF54L15/MG24, pokud se použijí.

@@ -33,8 +33,8 @@ PLACE = {
     # supercaps (PiVoyager +-17.78 / 10.16, moved 0.8 mm inwards / up for clearance to the holes)
     'C1': (-17.2, 9.4, 0), 'C2': (17.2, 9.4, 0),
     # power block between the caps
-    'U2': (-5.5, 4.2, 0), 'L1': (-2.2, 4.2, 270), 'C3': (-6.2, 1.2, 0), 'C4': (-9.4, 1.2, 0),
-    'C5': (-5.4, 7.2, 0), 'C6': (-1.8, 7.6, 0), 'R1': (-9.0, 4.4, 90), 'JP1': (1.4, 1.0, 0),
+    'U2': (-5.5, 4.2, 0), 'L1': (-2.2, 4.2, 270), 'C3': (-4.4, 1.2, 180), 'C4': (-7.6, 1.2, 180),
+    'C5': (-5.2, 7.4, 180), 'C6': (-1.8, 7.6, 0), 'R1': (-9.0, 4.4, 90), 'JP1': (1.4, 1.0, 0),
     'U3': (-9.6, 8.6, 90), 'D2': (5.6, 4.8, 0), 'R2': (8.6, 4.4, 90),
     # test points
     'TP1': (-9.5, 12.8, 0), 'TP2': (-6.5, 13.0, 0), 'TP3': (-3.5, 13.0, 0), 'TP4': (-0.5, 13.0, 0), 'TP5': (2.5, 13.0, 0),
@@ -112,6 +112,63 @@ for ref, c in sorted(comps.items()):
         if net:
             pad.SetNet(nets[net])
     board.Add(fp)
+
+# ---- hand pre-routes around the TPS63900 (locked, Freerouting keeps them): short LX loop, input/output cap loops,
+# GND vias in the exposed pad (TI land pattern DSK0010A shows vias there)
+def pad(ref, num):
+    for p in board.FindFootprintByReference(ref).Pads():
+        if p.GetNumber() == num:
+            return p
+    raise KeyError((ref, num))
+
+
+def track(points, width, net, layer=pcbnew.F_Cu):
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(pt(x1, y1))
+        t.SetEnd(pt(x2, y2))
+        t.SetWidth(mm(width))
+        t.SetLayer(layer)
+        t.SetNet(nets[net])
+        t.SetLocked(True)
+        board.Add(t)
+
+
+def xy(ref, num):
+    p = pad(ref, num).GetPosition()
+    return pcbnew.ToMM(p.x) - C0, pcbnew.ToMM(p.y) - C0
+
+
+u9, u7, u10, u6 = xy('U2', '9'), xy('U2', '7'), xy('U2', '10'), xy('U2', '6')
+l1, l2 = xy('L1', '1'), xy('L1', '2')
+track([u9, (u9[0] + 0.55, u9[1])], 0.25, '/LX1')
+track([(u9[0] + 0.55, u9[1]), l1], 0.4, '/LX1')
+track([u7, (u7[0] + 0.55, u7[1])], 0.25, '/LX2')
+track([(u7[0] + 0.55, u7[1]), l2], 0.4, '/LX2')
+c3v, c3g = xy('C3', '1'), xy('C3', '2')          # C3 rotated 180: VCAP pad right (next to VIN), GND pad left
+track([c3v, (u10[0], c3v[1] + 0.9), u10], 0.4, '/VCAP')
+c5v, c5g = xy('C5', '1'), xy('C5', '2')          # C5 rotated 180: 3V3 pad right (under VOUT), GND pad left
+track([u6, (u6[0], c5v[1] - 0.5), c5v], 0.4, '/3V3')
+track([xy('U2', '1'), xy('U2', '2')], 0.25, '/EN')    # SEL = EN
+c4v = xy('C4', '1')                               # C4 (100n) VCAP pad -> C3 VCAP pad around the C3 GND pad
+track([c4v, (c4v[0], c4v[1] - 1.1), (c3v[0], c3v[1] - 1.1), c3v], 0.4, '/VCAP')
+ep = xy('U2', '11')
+track([c3g, (c3g[0], ep[1] - 0.7)], 0.4, '/GND')
+track([c5g, (c5g[0], ep[1] + 1.4), (ep[0], ep[1] + 0.7)], 0.4, '/GND')
+for dy in (-0.45, 0.45):
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(pt(ep[0], ep[1] + dy))
+    v.SetWidth(mm(0.6))
+    v.SetDrill(mm(0.3))
+    v.SetNet(nets['/GND'])
+    v.SetLocked(True)
+    board.Add(v)
+
+# ---- silkscreen tidy-up: solar pads have their SOLAR +/- labels, module refs go inside the module outline
+for ref in ('J1', 'J2'):
+    board.FindFootprintByReference(ref).Reference().SetVisible(False)
+for ref, (x, y) in {'U1': (-9.0, -5.0), 'U4': (11.5, -11.0)}.items():
+    board.FindFootprintByReference(ref).Reference().SetPosition(pt(x, y))
 
 for i, (x, y) in enumerate(HOLES, start=1):
     fp = pcbnew.FootprintLoad(libpath, 'MountingHole_2.0mm_NPTH')

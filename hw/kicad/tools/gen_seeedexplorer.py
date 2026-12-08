@@ -43,10 +43,11 @@ PARTS = {
     'C2': (('Device', 'C_Polarized'), '10F 2.7V', 'piv/CP_Radial_D10.0mm_P5.00mm_EasyEDA', '', 'Supercapacitor HCC 2.7V 10F (hand-soldered)', {'1': 'VMID', '2': 'GND'}),
     'C3': (('Device', 'C'), '22u', C0805, 'C45783', 'TPS63900 input capacitor', {'1': 'VCAP', '2': 'GND'}),
     'C4': (('Device', 'C'), '100n', C0603, 'C14663', 'TPS63900 input HF decoupling', {'1': 'VCAP', '2': 'GND'}),
-    # ---- buck-boost 1.8-5.5 V -> 3.3 V (SEL high: VO(2) = 3.3 V unlimited current via CFG1 36.5k / CFG2 0R)
+    # ---- buck-boost 1.8-5.5 V -> 3.3 V (SEL tied to EN, high whenever enabled: VO(2) = 3.3 V, unlimited input
+    #      current via CFG1 36.5k / CFG2 0R; CFG3 = GND)
     'U2': (('Regulator_Switching', 'TPS63900'), 'TPS63900', 'Package_SON/WSON-10-1EP_2.5x2.5mm_P0.5mm_EP1.2x2mm', 'C1518762',
            'Buck-boost 1.8-5.5 V in, 3.3 V out, Iq 75 nA',
-           {'1': 'EN', '2': 'VCAP', '3': 'CFG1', '4': 'GND', '5': 'GND', '6': '3V3', '7': 'LX2', '8': 'GND',
+           {'1': 'EN', '2': 'EN', '3': 'CFG1', '4': 'GND', '5': 'GND', '6': '3V3', '7': 'LX2', '8': 'GND',
             '9': 'LX1', '10': 'VCAP', '11': 'GND'}),
     'L1': (('Device', 'L'), '2.2u', 'Inductor_SMD/L_1008_2520Metric', 'C92925', 'MAMK2520T2R2M 2.2 uH, Isat 1.9 A, 117 mOhm',
            {'1': 'LX1', '2': 'LX2'}),

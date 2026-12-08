@@ -22,24 +22,25 @@ R_BOARD = 30.0
 
 # ref: (x, y, rotation deg)
 PLACE = {
-    # top half: MCU left (USB-C to the top edge), radio right
+    # top half: MCU left (USB-C to the top edge), radio right. Hand-soldered parts (XIAO, supercaps, solar pads)
+    # keep >= 2 mm to their neighbours for the soldering iron; SMD parts >= ~0.5 mm courtyard gap.
     'U1': (-9.0, -12.0, 0), 'U4': (11.5, -11.0, 0),
-    'C8': (23.3, -11.4, 90), 'C9': (23.3, -8.0, 90), 'JP3': (23.3, -15.4, 90),
-    'R6': (5.0, -1.6, 0), 'R5': (8.4, -1.6, 0), 'JP2': (4.0, -23.4, 0),
-    # VCAP divider next to XIAO D1 (left edge)
-    'R3': (-21.6, -17.6, 90), 'R4': (-21.6, -13.6, 90), 'C7': (-21.6, -9.8, 90),
-    # solar input
-    'J1': (-26.0, 0.0, 0), 'J2': (26.0, 0.0, 0), 'D1': (-21.0, -4.2, 90),
+    'C8': (23.0, -11.6, 0), 'C9': (23.0, -9.6, 0), 'JP3': (23.3, -15.4, 90),
+    'R6': (5.4, -0.6, 0), 'R5': (9.2, -0.6, 0), 'JP2': (4.0, -23.4, 0),
+    # solar input + VCAP divider (row under the XIAO, away from its castellated pads)
+    'J1': (-26.0, 0.0, 0), 'J2': (26.0, 0.0, 0), 'D1': (-22.0, -7.2, 90),
+    'R3': (-19.6, 1.2, 0), 'R4': (-16.0, 1.2, 0), 'C7': (-12.4, 1.2, 0),
     # supercaps (PiVoyager +-17.78 / 10.16, moved 0.8 mm inwards / up for clearance to the holes)
     'C1': (-17.2, 9.4, 0), 'C2': (17.2, 9.4, 0),
-    # power block between the caps
-    'U2': (-5.5, 4.2, 0), 'L1': (-2.2, 4.2, 270), 'C3': (-4.4, 1.2, 180), 'C4': (-7.6, 1.2, 180),
-    'C5': (-5.2, 7.4, 180), 'C6': (-1.8, 7.6, 0), 'R1': (-9.0, 4.4, 90), 'JP1': (1.4, 1.0, 0),
-    'U3': (-9.6, 8.6, 90), 'D2': (5.6, 4.8, 0), 'R2': (8.6, 4.4, 90),
+    # buck-boost block between the caps
+    'U2': (-4.5, 6.0, 0), 'L1': (-0.7, 6.0, 270), 'C3': (-3.4, 2.6, 180), 'C4': (-7.0, 2.6, 180),
+    'C5': (-4.6, 9.8, 180), 'C6': (-0.6, 10.2, 0), 'R1': (-8.3, 6.2, 90), 'JP1': (2.6, 2.4, 0),
+    # start-up logic (supervisor + OR diode) on the right, well away from C1
+    'U3': (3.6, 8.4, 0), 'D2': (8.2, 8.4, 0), 'R2': (8.2, 11.8, 0),
     # test points
-    'TP1': (-9.5, 12.8, 0), 'TP2': (-6.5, 13.0, 0), 'TP3': (-3.5, 13.0, 0), 'TP4': (-0.5, 13.0, 0), 'TP5': (2.5, 13.0, 0),
+    'TP1': (-8.5, 13.8, 0), 'TP2': (-5.5, 13.8, 0), 'TP3': (-2.5, 13.8, 0), 'TP4': (0.5, 13.8, 0), 'TP5': (3.5, 13.8, 0),
     # sensor at the bottom, away from the regulator
-    'U5': (0.0, 22.5, 0), 'C10': (3.6, 18.6, 90), 'R7': (-3.6, 18.6, 90), 'R8': (-1.4, 18.6, 90),
+    'U5': (0.0, 22.5, 0), 'C10': (3.6, 18.2, 90), 'R7': (-4.0, 18.2, 90), 'R8': (-1.2, 18.2, 90),
 }
 HOLES = [(0.0, -28.0), (-24.25, 14.0), (24.25, 14.0)]
 

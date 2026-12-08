@@ -295,7 +295,9 @@ vrstvách, DRC, rendery v `docs/images/`, výstupy pro JLC v `hw/kicad/seeedexpl
 - **Ověřeno:** ERC 1 varování (SDO BME680 na GND, záměr). DRC: 0 nepřipojených, 0 rozdílů mezi schématem a deskou,
   0 chyb mědi. Zbývají jen varování k potisku z knihovních footprintů. Render jsem prohlédl.
 - **Rozmístění:** XIAO vlevo nahoře (USB-C k hornímu okraji), LoRa1262 vpravo nahoře (anténa přímo na pin 9, popisek ANT),
-  napájení (TPS63900, L1, C3–C6, TPS3840, BAT54C) mezi kondenzátory, BME680 dole u okraje, testovací body nad ním.
+  regulátor (TPS63900, L1, C3–C6) mezi kondenzátory, logika zapínání (TPS3840, BAT54C) vpravo od něj,
+  BME680 dole u okraje, testovací body nad ním. Ručně pájené díly (XIAO, superkondenzátory, solární pady) mají
+  ≥ 1,8 mm volno kolem sebe, SMD díly mezi sebou ≥ 0,4 mm mezi courtyardy (`tools/clearance_report.py`).
   Obrys, otvory, solární pady a kondenzátory jsou z PiVoyageru, kondenzátory posunuté o ~0,8 mm od otvorů.
 - **Cesty:** signály 0,25 mm, napájení (VCAP, 3V3, LX1/LX2, GND, …) 0,4 mm (víc se nevejde do padů TPS63900
   s roztečí 0,5 mm). Kolem okraje pás 0,6 mm bez cest.
@@ -313,8 +315,9 @@ Zkontrolovat před objednávkou:
   **0,8 mm je minimum pro levné osazení:** JLC Economic PCBA bere jen 0,8–1,6 mm. Tenčí deska znamená
   Standard PCBA (vyšší setup, povinné okraje, deska min. 70×70 mm, takže panel) a příplatek za 0,4/0,6 mm u výroby DPS.
   Ohýbání nevadí: deska se připájí naplocho na panel (DPS na DPS).
-- [ ] Rotace v JLC náhledu (CPL), hlavně U2, U3, U4, U5.
-- [ ] Teplotní oddělení BME680 (slot kolem senzoru) zatím není.
+- [ ] Rotace v JLC náhledu (CPL): u U2, U3, U4, U5, D1, D2 musí značka pinu 1 / katoda sedět se značkou na desce.
+  Špatně otočené díly otočit přímo v náhledu JLC. R, C a L na otočení o 180° nezáleží.
+- [x] Slot kolem BME680 není potřeba (rozdíl teplot oproti okolí desky bude nepatrný).
 
 ## 8. Ověřit / otevřené body
 - [x] Průměr desky, otvory a pozice solárních bodů (z PiVoyager PCB, kap. 6).

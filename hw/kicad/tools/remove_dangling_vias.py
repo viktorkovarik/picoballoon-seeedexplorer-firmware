@@ -20,7 +20,7 @@ for v in [t for t in b.GetTracks() if t.GetClass() == 'PCB_VIA']:
     layers = {t.GetLayer() for t in tracks
               if t.GetNetCode() == v.GetNetCode() and (t.GetStart() == p or t.GetEnd() == p)}
     if len(layers) < 2:
-        b.Remove(v)
+        b.Delete(v)
         removed += 1
 pcbnew.ZONE_FILLER(b).Fill(b.Zones())
 b.Save(path)

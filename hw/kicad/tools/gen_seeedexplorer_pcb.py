@@ -30,8 +30,10 @@ PLACE = {
     # solar input + VCAP divider (row under the XIAO, away from its castellated pads)
     'J1': (-26.0, 0.0, 0), 'J2': (26.0, 0.0, 0), 'D1': (-22.0, -7.2, 90),
     'R3': (-19.6, 1.2, 0), 'R4': (-16.0, 1.2, 0), 'C7': (-12.4, 1.2, 0),
-    # supercaps (PiVoyager +-17.78 / 10.16, moved 0.8 mm inwards / up for clearance to the holes)
-    'C1': (-17.2, 9.4, 0), 'C2': (17.2, 9.4, 0),
+    # supercaps side by side at the bottom: centres 11 mm apart -> holes at x = -8 (VCAP), -3, +3 (VMID), +8 (GND).
+    # Two radial caps in series use all four holes; a 2-cell module (AVX 5.5 V 2.5 F, 16 mm lead pitch) goes into
+    # the two outer holes only (VCAP / GND), the inner VMID holes stay empty.
+    'C1': (-5.5, 21.5, 0), 'C2': (5.5, 21.5, 0),
     # buck-boost block between the caps
     'U2': (-4.5, 6.0, 0), 'L1': (-0.7, 6.0, 270), 'C3': (-3.4, 2.6, 180), 'C4': (-7.0, 2.6, 180),
     'C5': (-4.6, 9.8, 180), 'C6': (-0.6, 10.2, 0), 'R1': (-8.3, 6.2, 90), 'JP1': (2.6, 2.4, 0),
@@ -39,8 +41,8 @@ PLACE = {
     'U3': (3.6, 8.4, 0), 'D2': (8.2, 8.4, 0), 'R2': (8.2, 11.8, 0),
     # test points
     'TP1': (-8.5, 13.8, 0), 'TP2': (-5.5, 13.8, 0), 'TP3': (-2.5, 13.8, 0), 'TP4': (0.5, 13.8, 0), 'TP5': (3.5, 13.8, 0),
-    # sensor at the bottom, away from the regulator
-    'U5': (0.0, 22.5, 0), 'C10': (3.6, 18.2, 90), 'R7': (-4.0, 18.2, 90), 'R8': (-1.2, 18.2, 90),
+    # sensor on the right (former C2 spot), away from the regulator
+    'U5': (16.5, 8.5, 0), 'C10': (19.8, 12.8, 90), 'R7': (12.4, 12.8, 90), 'R8': (15.2, 12.8, 90),
 }
 HOLES = [(0.0, -28.0), (-24.25, 14.0), (24.25, 14.0)]
 
@@ -209,7 +211,7 @@ title.SetTextSize(pcbnew.VECTOR2I(mm(1.5), mm(1.5)))
 title.SetTextThickness(mm(0.25))
 title.SetPosition(pt(0, -3.0))
 board.Add(title)
-for txt, (x, y) in [('+', (-26.0, -3.4)), ('SOLAR', (-26.0, 3.4)), ('-', (26.0, -3.4)), ('SOLAR', (26.0, 3.4)), ('ANT', (21.0, -2.2))]:
+for txt, (x, y) in [('+', (-26.0, -3.4)), ('SOLAR', (-26.0, 3.4)), ('-', (26.0, -3.4)), ('SOLAR', (26.0, 3.4)), ('ANT', (21.0, -2.2)), ('-', (9.9, 21.5))]:
     t = pcbnew.PCB_TEXT(board)
     t.SetText(txt)
     t.SetLayer(pcbnew.F_SilkS)

@@ -87,10 +87,10 @@ PARTS = {
     'R5': (('Device', 'R'), '10k DNP', R0603, 'C25804', 'NRESET pull-up, not fitted: SX127x/SX126x NRESET is driven by the chip during POR; footprint only', {'1': '3V3', '2': 'LORA_RST'}),
     'R6': (('Device', 'R'), '1M', R0603, 'C22935', 'NSS pull-up (radio off the bus during MCU boot)', {'1': '3V3', '2': 'LORA_NSS'}),
     # ---- sensor (I2C address 0x76: SDO to GND; CSB high = I2C mode)
-    'U5': (('Sensor', 'BME680'), 'BME680', 'Package_LGA/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering', 'C125972',
-           'Bosch BME680, I2C 0x76 (SDO = GND)',
+    'U5': (('Sensor', 'BME680'), 'BME690', 'Package_LGA/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering', 'C42431867',
+           'Bosch BME690 (pin- and land-compatible with BME680, BME680 symbol), I2C 0x76 (SDO = GND)',
            {'1': 'GND', '2': '3V3', '3': 'I2C_SDA', '4': 'I2C_SCL', '5': 'GND', '6': '3V3', '7': 'GND', '8': '3V3'}),
-    'C10': (('Device', 'C'), '100n', C0603, 'C14663', 'BME680 decoupling', {'1': '3V3', '2': 'GND'}),
+    'C10': (('Device', 'C'), '100n', C0603, 'C14663', 'BME690 decoupling', {'1': '3V3', '2': 'GND'}),
     'R7': (('Device', 'R'), '10k', R0603, 'C25804', 'I2C SDA pull-up', {'1': '3V3', '2': 'I2C_SDA'}),
     'R8': (('Device', 'R'), '10k', R0603, 'C25804', 'I2C SCL pull-up', {'1': '3V3', '2': 'I2C_SCL'}),
     # ---- test points
@@ -119,7 +119,7 @@ GROUPS = [((15, 15, 140, 95), 'Solar input + supercapacitors (2x 10 F series, ma
           ((15, 100, 140, 150), 'Start-up: TPS3840 (VCAP >= 3.0 V) OR PWR_HOLD -> EN'),
           ((145, 100, 200, 150), 'VCAP measurement (ADC on D1)'),
           ((15, 160, 285, 260), 'XIAO + LoRa1262 (SX1262, TCXO); D-pin map works on all XIAO variants, see HW_PLAN.md'),
-          ((290, 85, 400, 185), 'BME680 (I2C 0x76)')]
+          ((290, 85, 400, 185), 'BME690 (I2C 0x76)')]
 
 
 def tps3840_symbol():

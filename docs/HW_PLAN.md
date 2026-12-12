@@ -14,7 +14,7 @@ Stav: plán. Nic není nakreslené ani spočítané v KiCadu; čísla jsou odhad
 |---|---|---|
 | MCU | Waveshare RP2040-Zero | Seeed XIAO (14 castellated pinů, SMD na plocho, ručně pájené) |
 | Rádio | RFM95W modul (SX1276) | **NiceRF LoRa1262-868** (SX1262 + TCXO 0,5 ppm, LCSC C5356644, JLC ho umí osadit). Stejné pouzdro i čísla pinů jako RFM95W, ten jde osadit jako záloha (JP3) |
-| Senzor | Waveshare BME680 modul (má vlastní LDO a pull-upy, které pořád berou proud) | holý BME680 LGA-8 (C125972, osadí JLC), volitelně pady pro modul |
+| Senzor | Waveshare BME680 modul (má vlastní LDO a pull-upy, které pořád berou proud) | holý BME690 LGA-8 (C42431867, osadí JLC), volitelně pady pro modul |
 | Akumulace | 2× 10 F / 2,7 V v sérii | beze změny: 2× 10 F / 2,7 V v sérii, bez balancování (viz 3.4) |
 | Solár | dioda D1 → VBAT | dioda s nízkým svodem → VCAP (viz 3.1) |
 | Napájení logiky | VBAT → 5V pin → LDO na RP2040-Zero (pracuje jen nad ~3,5 V) | **buck-boost TPS63900 (1,8–5,5 V → 3,3 V) přímo na pin 3V3 XIAO** |
@@ -58,7 +58,7 @@ nebo použít DVS (SEL na pevnou úroveň, nebo propojkou na GPIO). To je až ex
 ## 3. Napájecí řetězec (blokově)
 
 ```
- SOLAR+ ──D1 (Schottky, nízký svod)──┬── VCAP ───────────────┬──► TPS63900 VIN ──► 3V3 ──► XIAO 3V3, LoRa1262, BME680
+ SOLAR+ ──D1 (Schottky, nízký svod)──┬── VCAP ───────────────┬──► TPS63900 VIN ──► 3V3 ──► XIAO 3V3, LoRa1262, BME690
                                      │                       │        ▲ EN
                                    C1 10F                    │        │
                                      │                       │    ┌───┴────────── BAT54C (OR)
@@ -105,13 +105,19 @@ takže vyjde dráž a složitěji. Zatím ne.
   pár dní, max týden. Dlouhodobé rozjíždění svodů tedy nehrozí a dioda drží ~2,6 V na článek.
 - Série místo paralelního zapojení: využitelná energie ~59 J proti ~37 J (regulátor potřebuje 1,8 V na celé sadě,
   v sérii tedy stačí ~0,95 V na článek), sedí na napětí panelu a regulátor většinu času snižuje napětí (lepší účinnost).
-- Kondenzátory jsou THT (ruční pájení, JLC je neosazuje). Pozice a rozteč (P = 5 mm, Ø10) převezmeme z PiVoyageru.
+- Kondenzátory jsou THT (ruční pájení, JLC je neosazuje). Footprint Ø10, rozteč P = 5 mm jako na PiVoyageru.
+- **Univerzální pozice:** C1 a C2 jsou dole vedle sebe, středy 11 mm od sebe. Díry leží na x = −8 (VCAP, čtvercový pad +),
+  −3 a +3 (VMID) a +8 (GND, značka „−“).
+  - Dva samostatné články v sérii (2× 10 F nebo 2× 15 F) zabírají všechny čtyři díry.
+  - AVX 5,5 V / 2,5 F (dva slepené články, rozteč vývodů 16 mm, 4,60 g) jde jen do dvou krajních děr. Plus patří
+    do čtvercového padu vlevo, prostřední díry VMID zůstanou prázdné a TP2 pak nic neměří.
+  - Na 2× 15 F platí Ø10 jen tehdy, když mají průměr 10 mm. Větší průměr se vedle sebe nevejde a musely by ležet.
 - Mráz: v −50 °C roste ESR kondenzátorů. Na 3V3 dáme 2× 22 µF + 100 nF k rádiu, na VCAP 22 µF (kryje TX špičku 45–120 mA).
 
 ### 3.5 Odhad energetiky (ověřit měřením)
-- Spánek: XIAO nRF52840 napájené do 3V3 jednotky µA, LoRa1262 sleep 1,9–2,3 µA (datasheet NiceRF, holý SX1262 0,16 µA, RFM95 ~0,2 µA), BME680 sleep ~0,15 µA, TPS63900 75 nA,
+- Spánek: XIAO nRF52840 napájené do 3V3 jednotky µA, LoRa1262 sleep 1,9–2,3 µA (datasheet NiceRF, holý SX1262 0,16 µA, RFM95 ~0,2 µA), BME690 sleep ~0,15 µA, TPS63900 75 nA,
   TPS3840 0,3 µA, děliče ~0,3 µA. **Cíl ≤ 5 µA na 3V3, tj. ~20 µW z kondenzátorů.**
-- Jeden cyklus (probuzení, BME680 bez plynu, TX SF7 14 dBm ~50–60 ms) odhadem 20–40 mJ.
+- Jeden cyklus (probuzení, BME690 bez plynu, TX SF7 14 dBm ~50–60 ms) odhadem 20–40 mJ.
 - Při 58 J využitelné energie by sonda teoreticky přežila celou noc a vysílala každých 5 min (~144 × 30 mJ ≈ 4,3 J za 12 h).
   Byla by to podstatná změna proti PiVoyageru. **Nutné ověřit měřením** (kapacita v mrazu, skutečný spánek XIAO).
 
@@ -133,8 +139,8 @@ nezapojujeme, mají jen masku. Pravidla, která z toho plynou:
 | D1 | `VCAP_SENSE` (ADC) | ADC na všech variantách (C3: ADC1_CH3) |
 | D2 | `LORA_DIO1` (IRQ) | volný ADC pin, kdyby bylo potřeba měřit ještě něco (např. napětí panelu) |
 | D3 | `LORA_NSS` (+1M pull-up) | |
-| D4 | `I2C_SDA` (BME680) | |
-| D5 | `I2C_SCL` (BME680) | |
+| D4 | `I2C_SDA` (BME690) | |
+| D5 | `I2C_SCL` (BME690) | |
 | D6 | `LORA_RST` (vstup rádia) | boot log z TX rádio jen resetuje, nic nekoliduje |
 | D7 | `LORA_BUSY` (výstup rádia; přes JP3 pin 16 = BUSY u SX1262, nebo pin 14 = DIO0 u RFM95) | RX pin je na MCU vstup |
 | D8 | `SPI_SCK` | |
@@ -148,7 +154,7 @@ Všech 11 pinů D0–D10 je obsazených, bez sdílení. Kdyby bylo potřeba uvol
 
 **Externí pull-upy** (vnitřní pull-upy MCU nestačí: jejich hodnota i výchozí stav se mezi variantami XIAO liší
 a během resetu, bootu a spánku nejsou zaručené):
-- **I2C SDA/SCL: 2× 10k** na 3V3. Holý BME680 je na rozdíl od modulu nemá a vnitřní pull-upy (13–80k)
+- **I2C SDA/SCL: 2× 10k** na 3V3. Holý BME690 je na rozdíl od modulu nemá a vnitřní pull-upy (13–80k)
   jsou na I2C moc slabé. Proud teče jen během komunikace.
 - **LORA_RST: bez pull-upu** (pozice R5 10k jen jako neosazený footprint). Datasheet SX1276, kap. 7.2: NRESET má být
   během power-on resetu **plovoucí**. Ruční reset znamená stáhnout pin na ≥ 100 µs do 0, pustit (high-Z)
@@ -212,7 +218,7 @@ Mechanika převzatá z PiVoyageru (EasyEDA PCB, převedeno do KiCadu v repu PiVo
 | Montážní/závěsné otvory | 3× NPTH **Ø2,0 mm** na poloměru **28 mm**: (0; −28), (−24,25; +14), (+24,25; +14), tj. 120° | stejné (kompatibilní s uchycením) |
 | Solární pady | J1 SOLAR+ (−26,0; 0), J2 SOLAR− (+26,0; 0), pad Ø4 mm, vrták 3 mm | stejné pozice, přibude popisek +/− |
 | Superkondenzátory | C1 (−17,8; +10,2), C2 (+17,8; +10,3), Ø10 mm, rozteč 5 mm, stojící | stejné, kladný vývod do středu desky |
-| BME680 | modul na 4pinovém hřebínku dole, **přesahuje okraj desky** | holý čip u spodního okraje, odizolovaný slotem |
+| BME680 → BME690 | modul na 4pinovém hřebínku dole, **přesahuje okraj desky** | holý čip vpravo mezi solárním padem a regulátorem, bez slotu |
 | Rádio | RFM95W vpravo nahoře, ANT pad nezapojený (drát přímo na modul) | LoRa1262 na stejném místě, anténní drát (λ/4 = 82 mm) **přímo na pin 9 modulu**, bez mezipadů (kratší cesta, lepší signál) |
 | MCU | RP2040-Zero vlevo nahoře | XIAO vlevo nahoře, USB-C k hornímu okraji |
 | Pravidla | cesta 0,3 mm, mezera 0,152 mm, via 0,61/0,305 mm, bez rozlité mědi | cesty 0,3 mm (napájení 0,5 mm), mezera 0,15 mm, GND pour na B.Cu |
@@ -222,7 +228,7 @@ Poučení z PiVoyageru (DRC v KiCadu):
 - Courtyardy C1/C2 se dotýkají otvorů H2/H3. Kondenzátory mírně posunout ke středu, nebo zmenšit hlavu šroubu.
 - Bez rozlité mědi teče zem jen po cestách. Nově GND pour na B.Cu kvůli odběrovým špičkám TX i stínění.
 - Návrh nového rozvržení: horní půlka MCU + rádio jako dosud, pás mezi solárními pady pro napájecí část,
-  spodní půlka kondenzátory + BME680.
+  spodní půlka kondenzátory + BME690.
 
 - Napájecí část (TPS63900 + L 2,2 µH + C, TPS3840, BAT54C, děliče) do ~8×8 mm na F.Cu.
 - 2 vrstvy, **tloušťka 0,8 mm** (hmotnost; u JLC bez příplatku nebo skoro bez), GND pour na B.Cu,
@@ -243,7 +249,7 @@ Poučení z PiVoyageru (DRC v KiCadu):
 | D1 | BAT54W (SOD-123) | C7502705 | pref | solár; při proudu panelu > 150 mA osadit B5819W C8598 (stejný footprint) |
 | U4 | NiceRF LoRa1262-868 (TCXO) | C5356644 | ext | $7.93 (1 ks), footprint HOPERF_RFM9XW_SMD (16×16, rozteč 2 mm, stejné číslování). Při osazení ověřit orientaci pinu 1 |
 | JP3 | 3pólová pájecí propojka, spojená 1-2 | – | | D7 → pin 16 (BUSY). Pro RFM95W rozpojit 1-2 a spojit 2-3 (pin 14 = DIO0) |
-| U5 | BME680 | C125972 | ext | I2C **0x76** (SDO = GND), CSB = 3V3 |
+| U5 | BME690 | C42431867 | ext | I2C **0x76** (SDO = GND), CSB = 3V3 |
 | R7, R8 | 10k 0603 | C25804 | basic | pull-up SDA, SCL |
 | R5 | 10k 0603 | (C25804) | DNP | pull-up RST, neosazovat (viz kap. 4) |
 | R6 | 1M 0603 | C22935 | basic | pull-up NSS |
@@ -256,7 +262,7 @@ Poučení z PiVoyageru (DRC v KiCadu):
 | JP2 | pájecí propojka, rozpojená | – | | volitelně VCAP → 5V pin XIAO |
 | TP1–TP5 | testovací body VCAP, VMID, 3V3, EN, GND | – | | |
 
-Extended typů je 6 (TPS63900, L1, 36,5k, TPS3840, LoRa1262, BME680), pref a basic díly jsou bez poplatku.
+Extended typů je 6 (TPS63900, L1, 36,5k, TPS3840, LoRa1262, BME690), pref a basic díly jsou bez poplatku.
 Když LoRa1262 osadíš ručně místo přes JLC, ušetříš jeden poplatek.
 
 ---
@@ -266,7 +272,7 @@ Když LoRa1262 osadíš ručně místo přes JLC, ušetříš jeden poplatek.
 1. **Podklady**: hotovo, PiVoyager je převedený do KiCadu (repo PiVoyageru, `docs/kicad/`). Mechanika viz kap. 6.
    SeeedExplorer začne jako kopie tohoto projektu (obrys, otvory, solární pady, pozice kondenzátorů),
    zapojení se kreslí nově.
-2. **Datasheety**: TPS63900 (rozložení padů, cívka, CFG tabulky), TPS3840, BME680 (doporučené pady LGA), LoRa1262 (NiceRF V2.1).
+2. **Datasheety**: TPS63900 (rozložení padů, cívka, CFG tabulky), TPS3840, BME690 (doporučené pady LGA, stejné jako BME680), LoRa1262 (NiceRF V2.1).
    Ověřit pinout a analog piny všech XIAO z wiki (tabulka v kap. 4).
 3. **Generátor schématu** `hw/kicad/tools/gen_seeedexplorer_sch.py`: symboly XIAO z Seeed OPL knihovny, nety jako dict,
    LCSC pole. Dále ERC = 0 a netlist.
@@ -292,13 +298,13 @@ firmware/            později
 `hw/kicad/tools/build.sh` (schéma) a `hw/kicad/tools/build_pcb.sh` (rozmístění, Freerouting, GND pour na obou
 vrstvách, DRC, rendery v `docs/images/`, výstupy pro JLC v `hw/kicad/seeedexplorer/production/`).
 
-- **Ověřeno:** ERC 1 varování (SDO BME680 na GND, záměr). DRC: 0 nepřipojených, 0 rozdílů mezi schématem a deskou,
+- **Ověřeno:** ERC 1 varování (SDO BME690 na GND, záměr). DRC: 0 nepřipojených, 0 rozdílů mezi schématem a deskou,
   0 chyb mědi. Zbývají jen varování k potisku z knihovních footprintů. Render jsem prohlédl.
 - **Rozmístění:** XIAO vlevo nahoře (USB-C k hornímu okraji), LoRa1262 vpravo nahoře (anténa přímo na pin 9, popisek ANT),
   regulátor (TPS63900, L1, C3–C6) mezi kondenzátory, logika zapínání (TPS3840, BAT54C) vpravo od něj,
-  BME680 dole u okraje, testovací body nad ním. Ručně pájené díly (XIAO, superkondenzátory, solární pady) mají
+  BME690 vpravo (původní místo C2), oba kondenzátory dole vedle sebe (viz 3.4), testovací body nad nimi. Ručně pájené díly (XIAO, superkondenzátory, solární pady) mají
   ≥ 1,8 mm volno kolem sebe, SMD díly mezi sebou ≥ 0,4 mm mezi courtyardy (`tools/clearance_report.py`).
-  Obrys, otvory, solární pady a kondenzátory jsou z PiVoyageru, kondenzátory posunuté o ~0,8 mm od otvorů.
+  Obrys, otvory a solární pady jsou z PiVoyageru. Mezi C1 a C2 je mezera 0,5 mm, záměrně kvůli rozteči AVX.
 - **Cesty:** signály 0,25 mm, napájení (VCAP, 3V3, LX1/LX2, GND, …) 0,4 mm (víc se nevejde do padů TPS63900
   s roztečí 0,5 mm). Kolem okraje pás 0,6 mm bez cest.
 - **BOM pro JLC:** neosazené (DNP) R5 a JP2 a testovací body/propojky v BOM nejsou. XIAO, superkondenzátory
@@ -317,12 +323,18 @@ Zkontrolovat před objednávkou:
   Ohýbání nevadí: deska se připájí naplocho na panel (DPS na DPS).
 - [ ] Rotace v JLC náhledu (CPL): u U2, U3, U4, U5, D1, D2 musí značka pinu 1 / katoda sedět se značkou na desce.
   Špatně otočené díly otočit přímo v náhledu JLC. R, C a L na otočení o 180° nezáleží.
-- [x] Slot kolem BME680 není potřeba (rozdíl teplot oproti okolí desky bude nepatrný).
+- [x] Slot kolem BME690 není potřeba (rozdíl teplot oproti okolí desky bude nepatrný).
 
 ## 8. Ověřit / otevřené body
 - [x] Průměr desky, otvory a pozice solárních bodů (z PiVoyager PCB, kap. 6).
 - [x] Panel má malý proud, D1 zůstává BAT54W (do 200 mA). B5819W (stejný footprint) jen při > 150 mA.
-- [x] BME680 holý čip (JLC, $10.89; BME280 je teď dražší, $12.71).
+- [x] Senzor: **BME690** (C42431867, $9,93). Je levnější než BME680 ($10,89) a má stejné pouzdro 3×3 mm, pinout
+  i doporučené pady (datasheet BME690 kap. 7.4), proto zůstává footprint i symbol BME680. Firmware použije Bosch
+  BME69x API, plynový ohřev vypnutý. BME280 ($8,05) by šel taky, ale potřeboval by jiný footprint (2,5×2,5 mm).
+- [ ] **Tlak ve výšce:** výška se počítá z tlaku (GPS na sondě není). BME690 má katalogový rozsah 300–1100 hPa,
+  ve 12 km je ale ~190 hPa. Podle datasheetu snese čip bez poškození 0–20 000 hPa, jen přesnost pod 300 hPa
+  Bosch negarantuje. Před letem ověřit ve vakuové komoře / pod zvonem proti referenci. Kdyby BME690 pod 300 hPa
+  nestačil, je alternativa MS5611 (C15639, rozsah 10–1200 hPa), ale to už je jiné pouzdro.
 - [x] Rádio: NiceRF LoRa1262-868 (SX1262 + TCXO), RFM95W jako záloha přes JP3.
 - [ ] Spotřeba XIAO nRF52840 napájeného do 3V3 (zpětné napájení LDO modulu) změřit. Totéž pro nRF54L15/MG24, pokud se použijí.
 - [ ] Analogové piny D0–D2 na nRF54L15 / MG24 / RA4M1 ověřit z wiki.

@@ -41,8 +41,9 @@ PLACE = {
     'U3': (3.6, 8.4, 0), 'D2': (8.2, 8.4, 0), 'R2': (8.2, 11.8, 0),
     # test points
     'TP1': (-8.5, 13.8, 0), 'TP2': (-5.5, 13.8, 0), 'TP3': (-2.5, 13.8, 0), 'TP4': (0.5, 13.8, 0), 'TP5': (3.5, 13.8, 0),
-    # sensor on the right (former C2 spot), away from the regulator
-    'U5': (16.5, 8.5, 0), 'C10': (19.8, 12.8, 90), 'R7': (12.4, 12.8, 90), 'R8': (15.2, 12.8, 90),
+    # sensors on the right (former C2 spot), away from the regulator
+    'U5': (15.6, 8.4, 0), 'C10': (12.6, 9.4, 90), 'U6': (-16.0, 5.6, 0), 'C11': (-13.4, 5.6, 90),
+    'R7': (12.4, 12.8, 90), 'R8': (15.2, 12.8, 90),
 }
 HOLES = [(0.0, -28.0), (-24.25, 14.0), (24.25, 14.0)]
 
@@ -166,6 +167,50 @@ for dy in (-0.45, 0.45):
     v.SetNet(nets['/GND'])
     v.SetLocked(True)
     board.Add(v)
+
+# ---- hand pre-routes around the sensors (Freerouting alone fails on the small pads of MS5611 / SHT40)
+def via(x, y, net):
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(pt(x, y))
+    v.SetWidth(mm(0.6))
+    v.SetDrill(mm(0.3))
+    v.SetNet(nets[net])
+    v.SetLocked(True)
+    board.Add(v)
+
+
+# BMP388 (LGA-10, 0.5 mm pitch): fan every used pad out with short 0.2 mm stubs so Freerouting (0.4 mm 3V3) only
+# connects to open stub ends. Pads (top view): 1 VDDIO, 2 SCL bottom; 3 GND, 4 SDA, 5 SDO right; 6 CSB, 7 NC top;
+# 8, 9 GND, 10 VDD left.
+b = {n: xy('U5', str(n)) for n in range(1, 11)}
+W = 0.2
+track([b[8], b[9]], W, '/GND')                                          # left GND pair
+gv = (b[9][0] - 0.95, b[9][1])
+track([b[9], gv], W, '/GND')
+via(*gv, '/GND')
+for n, dy in ((5, -0.85), (3, 0.85)):                                    # right GND pads: own vias, SDA stays between
+    v = (b[n][0] + 0.85, b[n][1] + dy * 0.6)
+    track([b[n], v], W, '/GND')
+    via(*v, '/GND')
+track([b[10], (b[10][0], b[1][1]), b[1]], W, '/3V3')                     # VDD -> VDDIO
+p3 = (b[1][0] - 0.55, b[1][1] + 0.6)
+track([b[1], (b[1][0], b[1][1] + 0.3), p3], W, '/3V3')
+c10v, c10g = xy('C10', '1'), xy('C10', '2')
+track([p3, (c10v[0] + 0.6, p3[1]), c10v], 0.3, '/3V3')
+track([c10g, (gv[0] - 0.3, c10g[1]), gv], 0.3, '/GND')
+track([b[6], (b[6][0], b[6][1] - 0.6), (b[6][0] + 0.5, b[6][1] - 1.1)], W, '/3V3')    # CSB high = I2C
+track([b[2], (b[2][0], b[2][1] + 0.3), (b[2][0] + 0.55, b[2][1] + 0.85)], W, '/I2C_SCL')
+track([b[4], (b[4][0] + 1.6, b[4][1])], W, '/I2C_SDA')
+
+s1, s2, s3, s4 = (xy('U6', n) for n in '1234')    # SHT40 left of the board, next to the XIAO I2C pins; SDA/SCL left, GND/3V3 right
+# start the tracks at the outer pad ends: the Sensirion footprint has a no-copper keepout under the body
+s1, s2 = ((x - 0.2, y) for x, y in (s1, s2))
+s3, s4 = ((x + 0.2, y) for x, y in (s3, s4))
+c11v, c11g = xy('C11', '1'), xy('C11', '2')
+track([s3, (s3[0] + 0.6, c11v[1]), c11v], 0.25, '/3V3')
+track([s4, (s4[0] + 0.6, c11g[1]), c11g], 0.25, '/GND')
+track([c11g, (c11g[0], c11g[1] - 0.95)], 0.4, '/GND')
+via(c11g[0], c11g[1] - 0.95, '/GND')
 
 # ---- silkscreen tidy-up: solar pads have their SOLAR +/- labels, module refs go inside the module outline
 for ref in ('J1', 'J2'):

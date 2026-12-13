@@ -6,9 +6,11 @@ Writes <project-dir>/production/:
   <name>_gerbers.zip        Gerbers (2 layers) + Excellon drill files
   <name>_bom_jlc.csv        Comment, Designator, Footprint, LCSC Part #
   <name>_cpl_jlc.csv        Designator, Mid X, Mid Y, Layer, Rotation
-Rotations are exported as KiCad reports them; check them in JLC's placement preview.
+Rotations are exported as KiCad reports them, plus per-part offsets from <project-dir>/jlc_rotation.json
+({"U3": 270, ...}, degrees counter-clockwise, found in JLC's placement preview).
 """
 import csv
+import json
 import os
 import shutil
 import subprocess
@@ -60,6 +62,8 @@ with open(raw_bom) as f, open(os.path.join(out, name + '_bom_jlc.csv'), 'w', new
         w.writerow([row['Comment'], row['Designator'], row['Footprint'].split(':', 1)[-1], row['LCSC Part #']])
 
 # --- CPL (all SMD + THT parts, both sides) ---
+rot_file = os.path.join(proj, 'jlc_rotation.json')
+ROT_FIX = json.load(open(rot_file)) if os.path.exists(rot_file) else {}
 raw_pos = os.path.join(tmp, 'pos.csv')
 run('pcb', 'export', 'pos', '--output', raw_pos, '--format', 'csv', '--units', 'mm', '--side', 'both',
     '--use-drill-file-origin', pcb)
@@ -68,7 +72,8 @@ with open(raw_pos) as f, open(os.path.join(out, name + '_cpl_jlc.csv'), 'w', new
     w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
     for row in csv.DictReader(f):
         w.writerow([row['Ref'], row['PosX'] + 'mm', row['PosY'] + 'mm',
-                    'Top' if row['Side'] == 'top' else 'Bottom', row['Rot']])
+                    'Top' if row['Side'] == 'top' else 'Bottom',
+                    '%g' % ((float(row['Rot']) + ROT_FIX.get(row['Ref'], 0)) % 360)])
 
 shutil.rmtree(tmp)
 print('wrote', sorted(os.listdir(out)))

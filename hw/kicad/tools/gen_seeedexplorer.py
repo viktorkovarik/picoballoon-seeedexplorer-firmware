@@ -72,8 +72,8 @@ PARTS = {
     'JP2': (('Jumper', 'SolderJumper_2_Open'), 'VCAP-5V', 'Jumper/SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm', '',
             'Option: VCAP into the XIAO 5V pin (onboard regulator path), open by default', {'1': 'VCAP', '2': 'XIAO_5V'}),
     # ---- radio
-    'U4': ('gen:LoRa1262', 'LoRa1262-868', 'RF_Module/HOPERF_RFM9XW_SMD', 'C5356644',
-           'NiceRF LoRa1262-868, SX1262 + 0.5 ppm TCXO (DIO3 = TCXO control, DIO2 = RF switch inside the module). '
+    'U4': ('gen:LoRa1262', 'LoRa1262-868', 'RF_Module/HOPERF_RFM9XW_SMD', '',  # LCSC C5356644, hand-soldered
+           'NiceRF LoRa1262-868 (hand-soldered), SX1262 + 0.5 ppm TCXO (DIO3 = TCXO control, DIO2 = RF switch inside the module). '
            'Same 16x16 mm / 2 mm pitch package and pin numbers as RFM95W; RFM95W fits with JP3 on 2-3',
            {'1': 'GND', '2': 'SPI_MISO', '3': 'SPI_MOSI', '4': 'SPI_SCK', '5': 'LORA_NSS', '6': 'LORA_RST',
             '8': 'GND', '10': 'GND',  # 9 ANT: antenna wire soldered straight onto the module pad
@@ -86,11 +86,18 @@ PARTS = {
     'C9': (('Device', 'C'), '100n', C0603, 'C14663', 'LoRa module decoupling', {'1': '3V3', '2': 'GND'}),
     'R5': (('Device', 'R'), '10k DNP', R0603, 'C25804', 'NRESET pull-up, not fitted: SX127x/SX126x NRESET is driven by the chip during POR; footprint only', {'1': '3V3', '2': 'LORA_RST'}),
     'R6': (('Device', 'R'), '1M', R0603, 'C22935', 'NSS pull-up (radio off the bus during MCU boot)', {'1': '3V3', '2': 'LORA_NSS'}),
-    # ---- sensor (I2C address 0x76: SDO to GND; CSB high = I2C mode)
-    'U5': (('Sensor', 'BME680'), 'BME690', 'Package_LGA/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering', 'C42431867',
-           'Bosch BME690 (pin- and land-compatible with BME680, BME680 symbol), I2C 0x76 (SDO = GND)',
-           {'1': 'GND', '2': '3V3', '3': 'I2C_SDA', '4': 'I2C_SCL', '5': 'GND', '6': '3V3', '7': 'GND', '8': '3V3'}),
-    'C10': (('Device', 'C'), '100n', C0603, 'C14663', 'BME690 decoupling', {'1': '3V3', '2': 'GND'}),
+    # ---- sensors (both JLC Economic PCBA; Bosch LGA parts like BME280/BME690 are "Standard Only")
+    # BMP388 (TOKMAS clone, C54582187): pressure + temperature, Bosch BMP3 register map, I2C 0x76 (SDO = GND),
+    # CSB = VDDIO selects I2C. Spec 300-1100 hPa; Bosch-type sensors keep reading below that (less accurate).
+    'U5': ('gen:BMP388', 'BMP388', 'own/TOKMAS_BMP388_LGA-10_2x2mm_P0.5mm', 'C54582187',
+           'TOKMAS BMP388 barometric pressure sensor, LGA-10 2x2 mm, I2C 0x76',
+           {'1': '3V3', '2': 'I2C_SCL', '3': 'GND', '4': 'I2C_SDA', '5': 'GND', '6': '3V3', '8': 'GND', '9': 'GND', '10': '3V3'}),
+    'C10': (('Device', 'C'), '100n', C0603, 'C14663', 'BMP388 decoupling', {'1': '3V3', '2': 'GND'}),
+    # SHT40-AD1B: temperature + humidity, I2C 0x44 (central pad optional per Sensirion, not used)
+    'U6': (('Sensor_Humidity', 'SHT4x'), 'SHT40-AD1B', 'Sensor_Humidity/Sensirion_DFN-4_1.5x1.5mm_P0.8mm_SHT4x_NoCentralPad',
+           'C2848306', 'Sensirion SHT40-AD1B temperature + humidity, I2C 0x44',
+           {'1': 'I2C_SDA', '2': 'I2C_SCL', '3': '3V3', '4': 'GND'}),
+    'C11': (('Device', 'C'), '100n', C0603, 'C14663', 'SHT40 decoupling', {'1': '3V3', '2': 'GND'}),
     'R7': (('Device', 'R'), '10k', R0603, 'C25804', 'I2C SDA pull-up', {'1': '3V3', '2': 'I2C_SDA'}),
     'R8': (('Device', 'R'), '10k', R0603, 'C25804', 'I2C SCL pull-up', {'1': '3V3', '2': 'I2C_SCL'}),
     # ---- test points
@@ -112,14 +119,14 @@ SLOTS = {
     'U3': (60, 125), 'D2': (100, 125), 'R2': (125, 135), 'TP4': (125, 115), 'JP2': (260, 75),
     'R3': (160, 120), 'R4': (160, 140), 'C7': (180, 140),
     'U1': (75, 210), 'U4': (180, 210), 'JP3': (150, 245), 'C8': (225, 200), 'C9': (240, 200), 'R5': (225, 225), 'R6': (240, 225),
-    'U5': (320, 120), 'C10': (350, 100), 'R7': (300, 165), 'R8': (320, 165), 'TP5': (350, 150),
+    'U5': (310, 125), 'C10': (335, 100), 'U6': (370, 125), 'C11': (390, 100), 'R7': (300, 170), 'R8': (320, 170), 'TP5': (350, 170),
 }
 GROUPS = [((15, 15, 140, 95), 'Solar input + supercapacitors (2x 10 F series, max ~5.2 V)'),
           ((145, 15, 285, 95), 'Buck-boost TPS63900: VCAP 1.8-5.5 V -> 3V3'),
           ((15, 100, 140, 150), 'Start-up: TPS3840 (VCAP >= 3.0 V) OR PWR_HOLD -> EN'),
           ((145, 100, 200, 150), 'VCAP measurement (ADC on D1)'),
           ((15, 160, 285, 260), 'XIAO + LoRa1262 (SX1262, TCXO); D-pin map works on all XIAO variants, see HW_PLAN.md'),
-          ((290, 85, 400, 185), 'BME690 (I2C 0x76)')]
+          ((290, 85, 400, 185), 'BMP388 (0x76) + SHT40 (0x44), I2C')]
 
 
 def tps3840_symbol():
@@ -135,10 +142,44 @@ def tps3840_symbol():
             body, ['symbol', Str('TPS3840PL_1_1')] + pins]
 
 
+def strip_zones(text):
+    out, i = [], 0
+    while True:
+        j = text.find('\t(zone', i)
+        if j < 0:
+            return ''.join(out) + text[i:]
+        out.append(text[i:j])
+        depth, k = 0, j + 1
+        while True:
+            depth += {'(': 1, ')': -1}.get(text[k], 0)
+            k += 1
+            if depth == 0:
+                break
+        i = k + 1 if text[k:k + 1] == '\n' else k
+
+
 def xiao_footprint(name):
     """OPL XIAO SMD footprint; bottom pads 15+ unused: copper only (no mask opening, no paste)."""
     text = open(XIAO + name + '.kicad_mod').read()
     return re.sub(r'(\(pad "(?:1[5-9]|2[0-9])" smd .*?\(layers )"F.Cu" "F.Paste" "F.Mask"\)', r'\1"F.Cu")', text, flags=re.S)
+
+
+def bmp388_symbol():
+    """TOKMAS BMP388 (datasheet ch. 8.1, Table 11)."""
+    L = [(1, 'VDDIO', 'power_in'), (10, 'VDD', 'power_in'), (6, 'CSB', 'input'), (7, 'NC', 'no_connect')]
+    R = [(2, 'SCL', 'input'), (4, 'SDA', 'bidirectional'), (5, 'SDO', 'passive')]
+    pins = [pin(t, -12.7, 5.08 - 2.54 * i, 0, n, num) for i, (num, n, t) in enumerate(L)]
+    pins += [pin(t, 12.7, 5.08 - 2.54 * i, 180, n, num) for i, (num, n, t) in enumerate(R)]
+    pins += [pin('power_in', -2.54, -10.16, 90, 'GND', 3), pin('passive', 0, -10.16, 90, 'GND', 8, hidden_name=True),
+             pin('passive', 2.54, -10.16, 90, 'GND', 9, hidden_name=True)]
+    body = ['symbol', Str('BMP388_0_1'), ['rectangle', ['start', -10.16, 7.62], ['end', 10.16, -7.62],
+                                           ['stroke', ['width', 0.254], ['type', 'default']], ['fill', ['type', 'background']]]]
+    return ['symbol', Str('BMP388'), ['exclude_from_sim', 'no'], ['in_bom', 'yes'], ['on_board', 'yes'],
+            prop('Reference', 'U', 0, 10.16), prop('Value', 'BMP388', 0, -12.7),
+            prop('Footprint', 'seeedexplorer:TOKMAS_BMP388_LGA-10_2x2mm_P0.5mm', 0, 0, True),
+            prop('Datasheet', 'https://www.lcsc.com/datasheet/C54582187.pdf', 0, 0, True),
+            prop('Description', 'TOKMAS BMP388 pressure sensor, LGA-10 2x2 mm (I2C/SPI)', 0, 0, True),
+            body, ['symbol', Str('BMP388_1_1')] + pins]
 
 
 def lora1262_symbol():
@@ -164,6 +205,8 @@ def load(src):
         return 'XIAO-nRF52840-SMD', load_symbol(XIAO + 'Seeed_Studio_XIAO_Series.kicad_sym', 'XIAO-nRF52840-SMD')
     if src == 'gen:TPS3840PL':
         return 'TPS3840PL', tps3840_symbol()
+    if src == 'gen:BMP388':
+        return 'BMP388', bmp388_symbol()
     if src == 'gen:LoRa1262':
         return 'LoRa1262', lora1262_symbol()
     return src[1], load_symbol(SYM + src[0] + '.kicad_sym', src[1])
@@ -195,10 +238,17 @@ def main():
         folder, name = fp.split('/')
         if folder == 'xiao':
             open(os.path.join(pretty, name + '.kicad_mod'), 'w').write(xiao_footprint(name))
+        elif folder == 'own':
+            shutil.copy(os.path.join(HERE, 'footprints', name + '.kicad_mod'), pretty)
         elif folder == 'piv':
             shutil.copy(os.path.join(HERE, 'pivoyager_footprints', name + '.kicad_mod'), pretty)
         else:
-            shutil.copy(FP + folder + '.pretty/' + name + '.kicad_mod', pretty)
+            text = open(FP + folder + '.pretty/' + name + '.kicad_mod').read()
+            if name.startswith('Sensirion_'):
+                # drop the no-copper zone under the SHT4x body: it covers the inner pad halves, so Freerouting
+                # cannot reach the pads; tracks leave the pads outwards anyway
+                text = strip_zones(text)
+            open(os.path.join(pretty, name + '.kicad_mod'), 'w').write(text)
     shutil.copy(os.path.join(HERE, 'pivoyager_footprints', 'MountingHole_2.0mm_NPTH.kicad_mod'), pretty)
     open(os.path.join(outdir, 'sym-lib-table'), 'w').write(
         '(sym_lib_table\n\t(version 7)\n\t(lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.kicad_sym")(options "")(descr "SeeedExplorer project symbols"))\n)\n' % (LIB, LIB))
@@ -220,7 +270,7 @@ def main():
     for ref, (src, value, fp, lcsc, descr, nets) in PARTS.items():
         name = syms[ref]
         X, Y = (round(round(v / 2.54) * 2.54, 2) for v in SLOTS[ref])  # connection grid
-        big = name in ('XIAO-nRF52840-SMD', 'LoRa1262', 'TPS63900', 'BME680')
+        big = name in ('XIAO-nRF52840-SMD', 'LoRa1262', 'TPS63900', 'BMP388')
         inst = ['symbol', ['lib_id', Str(LIB + ':' + name)], ['at', X, Y, 0], ['unit', 1],
                 ['exclude_from_sim', 'no'], ['in_bom', 'no' if ref.startswith(('TP', 'JP')) else 'yes'], ['on_board', 'yes'],
                 ['dnp', 'yes' if ref in DNP else 'no'], ['uuid', uid()],
